@@ -1,0 +1,1191 @@
+[
+  {
+    "id": "EURUSD",
+    "label": "EUR/USD",
+    "category": "forex",
+    "feed": "po.EURUSD",
+    "flags": [
+      "eu",
+      "us"
+    ],
+    "fxTurnover": 2033.29972
+  },
+  {
+    "id": "AUDCAD",
+    "label": "AUD/CAD",
+    "category": "forex",
+    "feed": "po.AUDCAD",
+    "flags": [
+      "au",
+      "ca"
+    ]
+  },
+  {
+    "id": "AUDCHF",
+    "label": "AUD/CHF",
+    "category": "forex",
+    "feed": "po.AUDCHF",
+    "flags": [
+      "au",
+      "ch"
+    ]
+  },
+  {
+    "id": "AUDJPY",
+    "label": "AUD/JPY",
+    "category": "forex",
+    "feed": "po.AUDJPY",
+    "flags": [
+      "au",
+      "jp"
+    ],
+    "fxTurnover": 35.24258
+  },
+  {
+    "id": "AUDUSD",
+    "label": "AUD/USD",
+    "category": "forex",
+    "feed": "po.AUDUSD",
+    "flags": [
+      "au",
+      "us"
+    ],
+    "fxTurnover": 466.93602
+  },
+  {
+    "id": "CADCHF",
+    "label": "CAD/CHF",
+    "category": "forex",
+    "feed": "po.CADCHF",
+    "flags": [
+      "ca",
+      "ch"
+    ]
+  },
+  {
+    "id": "CADJPY",
+    "label": "CAD/JPY",
+    "category": "forex",
+    "feed": "po.CADJPY",
+    "flags": [
+      "ca",
+      "jp"
+    ],
+    "fxTurnover": 8.53833
+  },
+  {
+    "id": "CHFJPY",
+    "label": "CHF/JPY",
+    "category": "forex",
+    "feed": "po.CHFJPY",
+    "flags": [
+      "ch",
+      "jp"
+    ],
+    "fxTurnover": 3.90292
+  },
+  {
+    "id": "EURAUD",
+    "label": "EUR/AUD",
+    "category": "forex",
+    "feed": null,
+    "flags": [
+      "eu",
+      "au"
+    ],
+    "fxTurnover": 31.10345
+  },
+  {
+    "id": "EURCAD",
+    "label": "EUR/CAD",
+    "category": "forex",
+    "feed": null,
+    "flags": [
+      "eu",
+      "ca"
+    ],
+    "fxTurnover": 22.1235
+  },
+  {
+    "id": "EURCHF",
+    "label": "EUR/CHF",
+    "category": "forex",
+    "feed": "po.EURCHF",
+    "flags": [
+      "eu",
+      "ch"
+    ],
+    "fxTurnover": 96.95057
+  },
+  {
+    "id": "EURGBP",
+    "label": "EUR/GBP",
+    "category": "forex",
+    "feed": "po.EURGBP",
+    "flags": [
+      "eu",
+      "gb"
+    ],
+    "fxTurnover": 168.56557
+  },
+  {
+    "id": "EURJPY",
+    "label": "EUR/JPY",
+    "category": "forex",
+    "feed": "po.EURJPY",
+    "flags": [
+      "eu",
+      "jp"
+    ],
+    "fxTurnover": 98.71398
+  },
+  {
+    "id": "GBPAUD",
+    "label": "GBP/AUD",
+    "category": "forex",
+    "feed": "po.GBPAUD",
+    "flags": [
+      "gb",
+      "au"
+    ]
+  },
+  {
+    "id": "GBPCAD",
+    "label": "GBP/CAD",
+    "category": "forex",
+    "feed": "po.GBPCAD",
+    "flags": [
+      "gb",
+      "ca"
+    ]
+  },
+  {
+    "id": "GBPCHF",
+    "label": "GBP/CHF",
+    "category": "forex",
+    "feed": "po.GBPCHF",
+    "flags": [
+      "gb",
+      "ch"
+    ]
+  },
+  {
+    "id": "GBPJPY",
+    "label": "GBP/JPY",
+    "category": "forex",
+    "feed": "po.GBPJPY",
+    "flags": [
+      "gb",
+      "jp"
+    ],
+    "fxTurnover": 24.18341
+  },
+  {
+    "id": "GBPUSD",
+    "label": "GBP/USD",
+    "category": "forex",
+    "feed": "po.GBPUSD",
+    "flags": [
+      "gb",
+      "us"
+    ],
+    "fxTurnover": 731.0891
+  },
+  {
+    "id": "USDCAD",
+    "label": "USD/CAD",
+    "category": "forex",
+    "feed": "po.USDCAD",
+    "flags": [
+      "us",
+      "ca"
+    ],
+    "fxTurnover": 505.13005
+  },
+  {
+    "id": "USDCHF",
+    "label": "USD/CHF",
+    "category": "forex",
+    "feed": "po.USDCHF",
+    "flags": [
+      "us",
+      "ch"
+    ],
+    "fxTurnover": 466.54204
+  },
+  {
+    "id": "USDJPY",
+    "label": "USD/JPY",
+    "category": "forex",
+    "feed": "po.USDJPY",
+    "flags": [
+      "us",
+      "jp"
+    ],
+    "fxTurnover": 1371.95954
+  },
+  {
+    "id": "AAPL",
+    "label": "Apple",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "BA",
+    "label": "Boeing Company",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "JPM",
+    "label": "JPMorgan Chase & Co",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "MCD",
+    "label": "McDonald's",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "MSFT",
+    "label": "Microsoft",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "AXP",
+    "label": "American Express",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "JNJ",
+    "label": "Johnson & Johnson",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "PFE",
+    "label": "Pfizer Inc",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "XOM",
+    "label": "ExxonMobil",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "CSCO",
+    "label": "Cisco",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "FB",
+    "label": "FACEBOOK INC",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "INTC",
+    "label": "Intel",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "NFLX",
+    "label": "Netflix",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "BABA",
+    "label": "Alibaba",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "TSLA",
+    "label": "Tesla",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "CITI",
+    "label": "Citigroup Inc",
+    "category": "stocks",
+    "feed": null
+  },
+  {
+    "id": "BTCUSD",
+    "label": "Bitcoin",
+    "category": "crypto",
+    "feed": null
+  },
+  {
+    "id": "DASH",
+    "label": "Dash",
+    "category": "crypto",
+    "feed": null
+  },
+  {
+    "id": "ETHUSD",
+    "label": "Ethereum",
+    "category": "crypto",
+    "feed": null
+  },
+  {
+    "id": "BCHEUR",
+    "label": "BCH/EUR",
+    "category": "crypto",
+    "feed": null
+  },
+  {
+    "id": "BCHGBP",
+    "label": "BCH/GBP",
+    "category": "crypto",
+    "feed": null
+  },
+  {
+    "id": "BCHJPY",
+    "label": "BCH/JPY",
+    "category": "crypto",
+    "feed": null
+  },
+  {
+    "id": "BTCGBP",
+    "label": "BTC/GBP",
+    "category": "crypto",
+    "feed": null
+  },
+  {
+    "id": "BTCJPY",
+    "label": "BTC/JPY",
+    "category": "crypto",
+    "feed": null
+  },
+  {
+    "id": "LINK",
+    "label": "Chainlink",
+    "category": "crypto",
+    "feed": null
+  },
+  {
+    "id": "EURUSD_otc",
+    "label": "EUR/USD OTC",
+    "category": "forex",
+    "feed": "po.EURUSD_otc",
+    "flags": [
+      "eu",
+      "us"
+    ],
+    "fxTurnover": 2033.29972
+  },
+  {
+    "id": "AUDCAD_otc",
+    "label": "AUD/CAD OTC",
+    "category": "forex",
+    "feed": "po.AUDCAD_otc",
+    "flags": [
+      "au",
+      "ca"
+    ]
+  },
+  {
+    "id": "AUDCHF_otc",
+    "label": "AUD/CHF OTC",
+    "category": "forex",
+    "feed": "po.AUDCHF_otc",
+    "flags": [
+      "au",
+      "ch"
+    ]
+  },
+  {
+    "id": "AUDJPY_otc",
+    "label": "AUD/JPY OTC",
+    "category": "forex",
+    "feed": "po.AUDJPY_otc",
+    "flags": [
+      "au",
+      "jp"
+    ],
+    "fxTurnover": 35.24258
+  },
+  {
+    "id": "AUDNZD_otc",
+    "label": "AUD/NZD OTC",
+    "category": "forex",
+    "feed": "po.AUDNZD_otc",
+    "flags": [
+      "au",
+      "nz"
+    ]
+  },
+  {
+    "id": "AUDUSD_otc",
+    "label": "AUD/USD OTC",
+    "category": "forex",
+    "feed": "po.AUDUSD_otc",
+    "flags": [
+      "au",
+      "us"
+    ],
+    "fxTurnover": 466.93602
+  },
+  {
+    "id": "CADCHF_otc",
+    "label": "CAD/CHF OTC",
+    "category": "forex",
+    "feed": "po.CADCHF_otc",
+    "flags": [
+      "ca",
+      "ch"
+    ]
+  },
+  {
+    "id": "CADJPY_otc",
+    "label": "CAD/JPY OTC",
+    "category": "forex",
+    "feed": "po.CADJPY_otc",
+    "flags": [
+      "ca",
+      "jp"
+    ],
+    "fxTurnover": 8.53833
+  },
+  {
+    "id": "CHFJPY_otc",
+    "label": "CHF/JPY OTC",
+    "category": "forex",
+    "feed": "po.CHFJPY_otc",
+    "flags": [
+      "ch",
+      "jp"
+    ],
+    "fxTurnover": 3.90292
+  },
+  {
+    "id": "EURCHF_otc",
+    "label": "EUR/CHF OTC",
+    "category": "forex",
+    "feed": "po.EURCHF_otc",
+    "flags": [
+      "eu",
+      "ch"
+    ],
+    "fxTurnover": 96.95057
+  },
+  {
+    "id": "EURGBP_otc",
+    "label": "EUR/GBP OTC",
+    "category": "forex",
+    "feed": "po.EURGBP_otc",
+    "flags": [
+      "eu",
+      "gb"
+    ],
+    "fxTurnover": 168.56557
+  },
+  {
+    "id": "EURJPY_otc",
+    "label": "EUR/JPY OTC",
+    "category": "forex",
+    "feed": "po.EURJPY_otc",
+    "flags": [
+      "eu",
+      "jp"
+    ],
+    "fxTurnover": 98.71398
+  },
+  {
+    "id": "EURNZD_otc",
+    "label": "EUR/NZD OTC",
+    "category": "forex",
+    "feed": "po.EURNZD_otc",
+    "flags": [
+      "eu",
+      "nz"
+    ]
+  },
+  {
+    "id": "GBPAUD_otc",
+    "label": "GBP/AUD OTC",
+    "category": "forex",
+    "feed": "po.GBPAUD_otc",
+    "flags": [
+      "gb",
+      "au"
+    ]
+  },
+  {
+    "id": "GBPJPY_otc",
+    "label": "GBP/JPY OTC",
+    "category": "forex",
+    "feed": "po.GBPJPY_otc",
+    "flags": [
+      "gb",
+      "jp"
+    ],
+    "fxTurnover": 24.18341
+  },
+  {
+    "id": "GBPUSD_otc",
+    "label": "GBP/USD OTC",
+    "category": "forex",
+    "feed": "po.GBPUSD_otc",
+    "flags": [
+      "gb",
+      "us"
+    ],
+    "fxTurnover": 731.0891
+  },
+  {
+    "id": "NZDJPY_otc",
+    "label": "NZD/JPY OTC",
+    "category": "forex",
+    "feed": "po.NZDJPY_otc",
+    "flags": [
+      "nz",
+      "jp"
+    ],
+    "fxTurnover": 5.25224
+  },
+  {
+    "id": "NZDUSD_otc",
+    "label": "NZD/USD OTC",
+    "category": "forex",
+    "feed": "po.NZDUSD_otc",
+    "flags": [
+      "nz",
+      "us"
+    ],
+    "fxTurnover": 117.86679
+  },
+  {
+    "id": "USDCAD_otc",
+    "label": "USD/CAD OTC",
+    "category": "forex",
+    "feed": "po.USDCAD_otc",
+    "flags": [
+      "us",
+      "ca"
+    ],
+    "fxTurnover": 505.13005
+  },
+  {
+    "id": "USDCHF_otc",
+    "label": "USD/CHF OTC",
+    "category": "forex",
+    "feed": "po.USDCHF_otc",
+    "flags": [
+      "us",
+      "ch"
+    ],
+    "fxTurnover": 466.54204
+  },
+  {
+    "id": "USDJPY_otc",
+    "label": "USD/JPY OTC",
+    "category": "forex",
+    "feed": "po.USDJPY_otc",
+    "flags": [
+      "us",
+      "jp"
+    ],
+    "fxTurnover": 1371.95954
+  },
+  {
+    "id": "USDRUB_otc",
+    "label": "USD/RUB OTC",
+    "category": "forex",
+    "feed": "po.USDRUB_otc",
+    "flags": [
+      "us",
+      "ru"
+    ]
+  },
+  {
+    "id": "EURRUB_otc",
+    "label": "EUR/RUB OTC",
+    "category": "forex",
+    "feed": "po.EURRUB_otc",
+    "flags": [
+      "eu",
+      "ru"
+    ]
+  },
+  {
+    "id": "CHFNOK_otc",
+    "label": "CHF/NOK OTC",
+    "category": "forex",
+    "feed": "po.CHFNOK_otc",
+    "flags": [
+      "ch",
+      "no"
+    ]
+  },
+  {
+    "id": "EURHUF_otc",
+    "label": "EUR/HUF OTC",
+    "category": "forex",
+    "feed": "po.EURHUF_otc",
+    "flags": [
+      "eu",
+      "hu"
+    ],
+    "fxTurnover": 22.96894
+  },
+  {
+    "id": "USDCNH_otc",
+    "label": "USD/CNH OTC",
+    "category": "forex",
+    "feed": "po.USDCNH_otc",
+    "flags": [
+      "us",
+      "cn"
+    ]
+  },
+  {
+    "id": "EURTRY_otc",
+    "label": "EUR/TRY OTC",
+    "category": "forex",
+    "feed": "po.EURTRY_otc",
+    "flags": [
+      "eu",
+      "tr"
+    ]
+  },
+  {
+    "id": "USDINR_otc",
+    "label": "USD/INR OTC",
+    "category": "forex",
+    "feed": "po.USDINR_otc",
+    "flags": [
+      "us",
+      "in"
+    ],
+    "fxTurnover": 181.30645
+  },
+  {
+    "id": "USDSGD_otc",
+    "label": "USD/SGD OTC",
+    "category": "forex",
+    "feed": "po.USDSGD_otc",
+    "flags": [
+      "us",
+      "sg"
+    ],
+    "fxTurnover": 214.7035
+  },
+  {
+    "id": "USDCLP_otc",
+    "label": "USD/CLP OTC",
+    "category": "forex",
+    "feed": "po.USDCLP_otc",
+    "flags": [
+      "us",
+      "cl"
+    ]
+  },
+  {
+    "id": "USDMYR_otc",
+    "label": "USD/MYR OTC",
+    "category": "forex",
+    "feed": "po.USDMYR_otc",
+    "flags": [
+      "us",
+      "my"
+    ],
+    "fxTurnover": 12.83292
+  },
+  {
+    "id": "USDTHB_otc",
+    "label": "USD/THB OTC",
+    "category": "forex",
+    "feed": "po.USDTHB_otc",
+    "flags": [
+      "us",
+      "th"
+    ]
+  },
+  {
+    "id": "USDVND_otc",
+    "label": "USD/VND OTC",
+    "category": "forex",
+    "feed": "po.USDVND_otc",
+    "flags": [
+      "us",
+      "vn"
+    ]
+  },
+  {
+    "id": "USDPKR_otc",
+    "label": "USD/PKR OTC",
+    "category": "forex",
+    "feed": "po.USDPKR_otc",
+    "flags": [
+      "us",
+      "pk"
+    ]
+  },
+  {
+    "id": "USDCOP_otc",
+    "label": "USD/COP OTC",
+    "category": "forex",
+    "feed": "po.USDCOP_otc",
+    "flags": [
+      "us",
+      "co"
+    ]
+  },
+  {
+    "id": "USDEGP_otc",
+    "label": "USD/EGP OTC",
+    "category": "forex",
+    "feed": "po.USDEGP_otc",
+    "flags": [
+      "us",
+      "eg"
+    ]
+  },
+  {
+    "id": "USDPHP_otc",
+    "label": "USD/PHP OTC",
+    "category": "forex",
+    "feed": "po.USDPHP_otc",
+    "flags": [
+      "us",
+      "ph"
+    ]
+  },
+  {
+    "id": "USDMXN_otc",
+    "label": "USD/MXN OTC",
+    "category": "forex",
+    "feed": "po.USDMXN_otc",
+    "flags": [
+      "us",
+      "mx"
+    ],
+    "fxTurnover": 140.14541
+  },
+  {
+    "id": "USDDZD_otc",
+    "label": "USD/DZD OTC",
+    "category": "forex",
+    "feed": "po.USDDZD_otc",
+    "flags": [
+      "us",
+      "dz"
+    ]
+  },
+  {
+    "id": "USDARS_otc",
+    "label": "USD/ARS OTC",
+    "category": "forex",
+    "feed": "po.USDARS_otc",
+    "flags": [
+      "us",
+      "ar"
+    ]
+  },
+  {
+    "id": "USDIDR_otc",
+    "label": "USD/IDR OTC",
+    "category": "forex",
+    "feed": "po.USDIDR_otc",
+    "flags": [
+      "us",
+      "id"
+    ]
+  },
+  {
+    "id": "USDBRL_otc",
+    "label": "USD/BRL OTC",
+    "category": "forex",
+    "feed": "po.USDBRL_otc",
+    "flags": [
+      "us",
+      "br"
+    ],
+    "fxTurnover": 85.90002
+  },
+  {
+    "id": "USDBDT_otc",
+    "label": "USD/BDT OTC",
+    "category": "forex",
+    "feed": "po.USDBDT_otc",
+    "flags": [
+      "us",
+      "bd"
+    ]
+  },
+  {
+    "id": "YERUSD_otc",
+    "label": "YER/USD OTC",
+    "category": "forex",
+    "feed": "po.YERUSD_otc",
+    "flags": [
+      "ye",
+      "us"
+    ]
+  },
+  {
+    "id": "LBPUSD_otc",
+    "label": "LBP/USD OTC",
+    "category": "forex",
+    "feed": "po.LBPUSD_otc",
+    "flags": [
+      "lb",
+      "us"
+    ]
+  },
+  {
+    "id": "TNDUSD_otc",
+    "label": "TND/USD OTC",
+    "category": "forex",
+    "feed": "po.TNDUSD_otc",
+    "flags": [
+      "tn",
+      "us"
+    ]
+  },
+  {
+    "id": "MADUSD_otc",
+    "label": "MAD/USD OTC",
+    "category": "forex",
+    "feed": "po.MADUSD_otc",
+    "flags": [
+      "ma",
+      "us"
+    ]
+  },
+  {
+    "id": "BHDCNY_otc",
+    "label": "BHD/CNY OTC",
+    "category": "forex",
+    "feed": "po.BHDCNY_otc",
+    "flags": [
+      "bh",
+      "cn"
+    ]
+  },
+  {
+    "id": "AEDCNY_otc",
+    "label": "AED/CNY OTC",
+    "category": "forex",
+    "feed": "po.AEDCNY_otc",
+    "flags": [
+      "ae",
+      "cn"
+    ]
+  },
+  {
+    "id": "SARCNY_otc",
+    "label": "SAR/CNY OTC",
+    "category": "forex",
+    "feed": "po.SARCNY_otc",
+    "flags": [
+      "sa",
+      "cn"
+    ]
+  },
+  {
+    "id": "QARCNY_otc",
+    "label": "QAR/CNY OTC",
+    "category": "forex",
+    "feed": "po.QARCNY_otc",
+    "flags": [
+      "qa",
+      "cn"
+    ]
+  },
+  {
+    "id": "OMRCNY_otc",
+    "label": "OMR/CNY OTC",
+    "category": "forex",
+    "feed": "po.OMRCNY_otc",
+    "flags": [
+      "om",
+      "cn"
+    ]
+  },
+  {
+    "id": "JODCNY_otc",
+    "label": "JOD/CNY OTC",
+    "category": "forex",
+    "feed": "po.JODCNY_otc",
+    "flags": [
+      "jo",
+      "cn"
+    ]
+  },
+  {
+    "id": "NGNUSD_otc",
+    "label": "NGN/USD OTC",
+    "category": "forex",
+    "feed": "po.NGNUSD_otc",
+    "flags": [
+      "ng",
+      "us"
+    ]
+  },
+  {
+    "id": "KESUSD_otc",
+    "label": "KES/USD OTC",
+    "category": "forex",
+    "feed": "po.KESUSD_otc",
+    "flags": [
+      "ke",
+      "us"
+    ]
+  },
+  {
+    "id": "ZARUSD_otc",
+    "label": "ZAR/USD OTC",
+    "category": "forex",
+    "feed": "po.ZARUSD_otc",
+    "flags": [
+      "za",
+      "us"
+    ],
+    "fxTurnover": 71.46318
+  },
+  {
+    "id": "UAHUSD_otc",
+    "label": "UAH/USD OTC",
+    "category": "forex",
+    "feed": "po.UAHUSD_otc",
+    "flags": [
+      "ua",
+      "us"
+    ]
+  },
+  {
+    "id": "AAPL_otc",
+    "label": "Apple OTC",
+    "category": "stocks",
+    "feed": "po.AAPL_otc"
+  },
+  {
+    "id": "MCD_otc",
+    "label": "McDonald's OTC",
+    "category": "stocks",
+    "feed": "po.MCD_otc"
+  },
+  {
+    "id": "MSFT_otc",
+    "label": "Microsoft OTC",
+    "category": "stocks",
+    "feed": "po.MSFT_otc"
+  },
+  {
+    "id": "FB_otc",
+    "label": "FACEBOOK INC OTC",
+    "category": "stocks",
+    "feed": "po.FB_otc"
+  },
+  {
+    "id": "INTC_otc",
+    "label": "Intel OTC",
+    "category": "stocks",
+    "feed": "po.INTC_otc"
+  },
+  {
+    "id": "TSLA_otc",
+    "label": "Tesla OTC",
+    "category": "stocks",
+    "feed": "po.TSLA_otc"
+  },
+  {
+    "id": "PFE_otc",
+    "label": "Pfizer Inc OTC",
+    "category": "stocks",
+    "feed": "po.PFE_otc"
+  },
+  {
+    "id": "JNJ_otc",
+    "label": "Johnson & Johnson OTC",
+    "category": "stocks",
+    "feed": "po.JNJ_otc"
+  },
+  {
+    "id": "BA_otc",
+    "label": "Boeing Company OTC",
+    "category": "stocks",
+    "feed": "po.BA_otc"
+  },
+  {
+    "id": "AXP_otc",
+    "label": "American Express OTC",
+    "category": "stocks",
+    "feed": "po.AXP_otc"
+  },
+  {
+    "id": "AMZN_otc",
+    "label": "Amazon OTC",
+    "category": "stocks",
+    "feed": "po.AMZN_otc"
+  },
+  {
+    "id": "CITI_otc",
+    "label": "Citigroup Inc OTC",
+    "category": "stocks",
+    "feed": "po.CITI_otc"
+  },
+  {
+    "id": "FDX_otc",
+    "label": "FedEx OTC",
+    "category": "stocks",
+    "feed": "po.FDX_otc"
+  },
+  {
+    "id": "VISA_otc",
+    "label": "VISA OTC",
+    "category": "stocks",
+    "feed": "po.VISA_otc"
+  },
+  {
+    "id": "CSCO_otc",
+    "label": "Cisco OTC",
+    "category": "stocks",
+    "feed": "po.CSCO_otc"
+  },
+  {
+    "id": "XOM_otc",
+    "label": "ExxonMobil OTC",
+    "category": "stocks",
+    "feed": "po.XOM_otc"
+  },
+  {
+    "id": "BABA_otc",
+    "label": "Alibaba OTC",
+    "category": "stocks",
+    "feed": "po.BABA_otc"
+  },
+  {
+    "id": "NFLX_otc",
+    "label": "Netflix OTC",
+    "category": "stocks",
+    "feed": "po.NFLX_otc"
+  },
+  {
+    "id": "VIX_otc",
+    "label": "VIX OTC",
+    "category": "stocks",
+    "feed": "po.VIX_otc"
+  },
+  {
+    "id": "PLTR_otc",
+    "label": "Palantir Technologies OTC",
+    "category": "stocks",
+    "feed": "po.PLTR_otc"
+  },
+  {
+    "id": "GME_otc",
+    "label": "GameStop Corp OTC",
+    "category": "stocks",
+    "feed": "po.GME_otc"
+  },
+  {
+    "id": "AMD_otc",
+    "label": "Advanced Micro Devices OTC",
+    "category": "stocks",
+    "feed": "po.AMD_otc"
+  },
+  {
+    "id": "COIN_otc",
+    "label": "Coinbase Global OTC",
+    "category": "stocks",
+    "feed": "po.COIN_otc"
+  },
+  {
+    "id": "MARA_otc",
+    "label": "Marathon Digital Holdings OTC",
+    "category": "stocks",
+    "feed": "po.MARA_otc"
+  },
+  {
+    "id": "BNB_otc",
+    "label": "BNB OTC",
+    "category": "crypto",
+    "feed": null
+  },
+  {
+    "id": "SOL_otc",
+    "label": "Solana OTC",
+    "category": "crypto",
+    "feed": null
+  },
+  {
+    "id": "ADA_otc",
+    "label": "Cardano OTC",
+    "category": "crypto",
+    "feed": null
+  },
+  {
+    "id": "TRX_otc",
+    "label": "TRON OTC",
+    "category": "crypto",
+    "feed": null
+  },
+  {
+    "id": "LINK_otc",
+    "label": "Chainlink OTC",
+    "category": "crypto",
+    "feed": "po.LINK_otc"
+  },
+  {
+    "id": "TON_otc",
+    "label": "Toncoin OTC",
+    "category": "crypto",
+    "feed": null
+  },
+  {
+    "id": "AVAX_otc",
+    "label": "Avalanche OTC",
+    "category": "crypto",
+    "feed": "po.AVAX_otc"
+  },
+  {
+    "id": "BTCUSD_otc",
+    "label": "Bitcoin OTC",
+    "category": "crypto",
+    "feed": "po.BTCUSD_otc"
+  },
+  {
+    "id": "DOGE_otc",
+    "label": "Dogecoin OTC",
+    "category": "crypto",
+    "feed": "po.DOGE_otc"
+  },
+  {
+    "id": "ETHUSD_otc",
+    "label": "Ethereum OTC",
+    "category": "crypto",
+    "feed": "po.ETHUSD_otc"
+  },
+  {
+    "id": "LTCUSD_otc",
+    "label": "Litecoin OTC",
+    "category": "crypto",
+    "feed": "po.LTCUSD_otc"
+  },
+  {
+    "id": "MATIC_otc",
+    "label": "Polygon OTC",
+    "category": "crypto",
+    "feed": "po.MATIC_otc"
+  },
+  {
+    "id": "BITB_otc",
+    "label": "Bitcoin ETF OTC",
+    "category": "crypto",
+    "feed": "po.BITB_otc"
+  }
+]

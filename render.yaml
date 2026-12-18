@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: imperium-market-trade
+    runtime: node
+    plan: 0.5c-512mb
+    numInstances: 1
+    autoDeployTrigger: commit
+    buildCommand: npm install --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /healthz
+    disk:
+      name: imperium-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        value: imperium_market_trade_bot
+      - key: INVITE_ADMIN_TELEGRAM_IDS
+        value: "8015226233"
+      - key: WHEEL_ADMIN_TELEGRAM_IDS
+        value: "8015226233"
+      - key: WHEEL_DB
+        value: /var/data/wheel.sqlite
+      - key: MARKET_DATA_PROVIDER
+        value: synthetic
+      - key: ALLOW_DEMO
+        value: "0"

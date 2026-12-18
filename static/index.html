@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#160d09">
+  <title>Imperium Market Trade</title>
+  <link rel="preload" href="/fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/cinzel-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main id="stage" data-screen="home">
+    <div class="backdrop" aria-hidden="true"><canvas class="background-motion"></canvas></div>
+    <div class="background-sparks" aria-hidden="true"></div>
+    <div class="shade" aria-hidden="true"></div>
+    <div class="holiday-snow" aria-hidden="true"></div>
+    <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <nav class="top" aria-label="Навигация">
+      <button id="back" class="small" hidden>‹ <span>Назад</span></button>
+      <button id="sound-toggle" class="small sound-toggle" type="button" aria-label="Звук" aria-pressed="true" hidden>Звук вкл.</button>
+      <button id="fortune-open" class="wheel-link" aria-label="Колесо фортуны" title="Колесо фортуны" hidden><span class="wheel-miniature" aria-hidden="true"><i></i><b></b></span></button>
+    </nav>
+    
+    <section id="invite-gate" class="screen" aria-labelledby="invite-title">
+      <div class="card">
+        <div class="ornament" aria-hidden="true">✦</div>
+        <h2 id="invite-title">Imperium Market Trade</h2>
+        <p id="invite-gate-message" role="status">Проверяем доступ…</p>
+      </div>
+    </section>
+    <section id="home" class="screen home" hidden>
+      <div class="crest" aria-hidden="true">✦</div>
+      <h1>Imperium <span>Market Trade</span></h1>
+      <div class="rule" aria-hidden="true"></div>
+      <button id="start" class="start" type="button">Начать</button>
+      <button id="faq-open" class="text-button" type="button">Q&amp;A</button>
+      <button id="invites-open" class="text-button" type="button" hidden>Приглашения</button>
+    </section>
+    <section id="invites" class="screen" aria-labelledby="invites-title" hidden>
+      <div class="card invite-card">
+        <div class="ornament" aria-hidden="true">✦</div>
+        <h2 id="invites-title">Приглашения</h2>
+        <form id="invite-create">
+          <label for="invite-recipient">Telegram ID получателя</label>
+          <input id="invite-recipient" inputmode="numeric" pattern="[1-9][0-9]{0,15}" autocomplete="off" placeholder="Необязательно">
+          <p class="note">Ссылка действует 7 дней и открывает доступ одному аккаунту. Если указан ID, активировать её сможет только он.</p>
+          <button class="gold" type="submit">Создать приглашение</button>
+        </form>
+        <div id="invite-result" hidden>
+          <label for="invite-link">Ссылка для отправки</label>
+          <input id="invite-link" readonly>
+          <button id="invite-copy" class="small" type="button">Копировать ссылку</button>
+        </div>
+        <form id="invite-revoke">
+          <label for="invite-revoke-id">Telegram ID для отзыва доступа</label>
+          <input id="invite-revoke-id" inputmode="numeric" pattern="[1-9][0-9]{0,15}" required autocomplete="off">
+          <button class="small" type="submit">Отозвать доступ</button>
+        </form>
+        <p id="invite-status" class="note" role="status"></p>
+      </div>
+    </section>
+    <section id="mode" class="screen home" hidden>
+      <div class="crest" aria-hidden="true">✦</div>
+      <h1>Imperium <span>Market Trade</span></h1>
+      <div class="rule" aria-hidden="true"></div>
+      <div class="mode-actions">
+        <button id="strategy-start" class="start" type="button">По стратегии</button>
+        <button id="quick-start" class="start" type="button" aria-label="По нейросети, М1, экспирация одна минута" disabled>
+          <span>По нейросети</span>
+          <span class="mode-time" aria-hidden="true">М1</span>
+        </button>
+      </div>
+    </section>
+    <section id="strategy-info" class="screen" aria-labelledby="strategy-info-title" hidden>
+      <div class="card mode-info">
+        <div class="ornament" aria-hidden="true">✦</div>
+        <h2 id="strategy-info-title">По стратегии</h2>
+        <p>Выберите актив и длительность сделки. Бот проверит свечи выбранного актива и покажет направление сигнала и время до входа.</p>
+        <div class="mode-info-actions">
+          <button id="strategy-back" class="small" type="button">Назад</button>
+          <button id="strategy-continue" class="gold" type="button">Продолжить</button>
+        </div>
+      </div>
+    </section>
+    <section id="quick-info" class="screen" aria-labelledby="quick-info-title" hidden>
+      <div class="card mode-info">
+        <div class="ornament" aria-hidden="true">✦</div>
+        <h2 id="quick-info-title">По нейросети</h2>
+        <p>Бот сравнит доступные валютные пары OTC и выберет сигнал с наибольшим числом подтверждений. Если подходящего входа нет, бот сообщит об этом.</p>
+        <p class="note">Сделка длится 1 минуту (М1).</p>
+        <div class="mode-info-actions">
+          <button id="quick-back" class="small" type="button">Назад</button>
+          <button id="quick-continue" class="gold" type="button">Продолжить</button>
+        </div>
+      </div>
+    </section>
+    <section id="setup" class="screen" hidden>
+      <form id="selection" class="card asset-card">
+        <div class="ornament" aria-hidden="true">✦</div>
+        <h2>Выбор актива</h2>
+        <div class="asset-browser">
+          <nav id="asset-categories" aria-label="Категории активов">
+            <button class="category-button" type="button" data-category="forex" aria-pressed="true"><span aria-hidden="true">¤</span>Валютные пары</button>
+            <button class="category-button" type="button" data-category="stocks" aria-pressed="false"><span aria-hidden="true">▤</span>Акции</button>
+            <button class="category-button" type="button" data-category="crypto" aria-pressed="false"><span aria-hidden="true">₿</span>Крипта</button>
+            <button class="category-button" type="button" data-category="favorites" aria-pressed="false"><span aria-hidden="true">★</span>Избранное</button>
+          </nav>
+          <div class="asset-pane">
+            <label class="sr-only" for="asset-search">Поиск актива</label>
+            <input id="asset-search" type="search" placeholder="Название или тикер" autocomplete="off">
+            <div class="asset-tools">
+              <span>Актив</span>
+              <label class="sr-only" for="asset-sort">Сортировка</label>
+              <select id="asset-sort">
+                <option value="popular">По популярности</option>
+                <option value="alpha">По алфавиту</option>
+              </select>
+            </div>
+            <ul id="asset-list" aria-label="Список активов"></ul>
+            <p id="asset-empty" class="note" role="status" hidden></p>
+            <p id="popularity-note" class="note">По обороту мирового Forex · BIS, 2025</p>
+          </div>
+        </div>
+        <label for="expiry">Время торговли</label>
+        <select id="expiry" required></select>
+        <fieldset id="custom-expiry" hidden>
+          <legend>Длительность сделки</legend>
+          <label>Часы<input id="expiry-hours" type="number" min="0" max="24" value="0" inputmode="numeric"></label>
+          <label>Минуты<input id="expiry-minutes" type="number" min="0" max="59" value="1" inputmode="numeric"></label>
+          <label>Секунды<input id="expiry-seconds" type="number" min="0" max="59" value="0" inputmode="numeric"></label>
+        </fieldset>
+        <p id="selection-error" class="note" role="status" hidden></p>
+        <p id="analysis-summary" class="note">Анализ свечей M1 · Сделка 1 мин</p>
+        <button id="continue" class="gold" type="submit" disabled>Продолжить</button>
+      </form>
+    </section>
+    <section id="scan" class="screen" hidden>
+      <img class="scan-emoji" src="/media/scan-emoji.png" width="512" height="512" alt="">
+      <h2>Анализируем свечи</h2>
+      <p id="scanned-pair" class="note"></p>
+    </section>
+    <section id="result" class="screen" hidden>
+      <div id="signal">
+        <div id="trade-details" class="card">
+          <div class="ornament" aria-hidden="true">✦</div>
+          <h2 id="pair-result"></h2>
+          <p id="signal-message" role="status"></p>
+          <p id="signal-patterns" class="note" hidden></p>
+          <div id="signal-shield" hidden>
+            <p id="direction" hidden><span id="signal-arrow" aria-hidden="true"></span><span id="signal-direction"></span></p>
+          </div>
+          <p id="sample-label" class="note" hidden>Синтетические котировки</p>
+          <div id="timing" hidden><p id="timer-title" class="note"></p><p id="timer"></p><p id="clock" class="note"></p></div>
+          <div id="outcomes" hidden><button id="win" class="small">Прибыль</button><button id="loss" class="small">Убыток</button></div>
+          <button type="button" id="retry" class="text-button">К выбору актива</button>
+        </div>
+        <div id="feedback" hidden>
+          <img id="win-knight" class="feedback-knight" src="/media/knight-win.png" width="680" height="744" alt="" hidden>
+          <img id="loss-knight" class="feedback-knight" src="/media/knight-loss.png" width="680" height="744" alt="" hidden>
+          <div class="card feedback-card">
+            <h2 id="feedback-message" role="status"></h2>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="fortune" class="screen fortune" hidden>
+      <h2>Колесо фортуны</h2>
+      <div class="wheel" aria-hidden="true">
+        <div id="wheel-disc" class="disc"></div>
+        <div class="wheel-hub">✦</div>
+        <div class="pointer"></div>
+        <div class="wheel-snow">
+          <img class="snow-crest" src="/media/wheel-snow.png" alt="">
+          <img class="snow-rim-left" src="/media/wheel-snow.png" alt="">
+          <img class="snow-rim-right" src="/media/wheel-snow.png" alt="">
+          <img class="snow-base-left" src="/media/wheel-snow.png" alt="">
+          <img class="snow-base-right" src="/media/wheel-snow.png" alt="">
+        </div>
+      </div>
+      <form id="wheel-form" hidden>
+        <label class="sr-only" for="code">Код доступа</label>
+        <input id="code" required maxlength="100" placeholder="Код доступа" autocomplete="off">
+        <button id="redeem-code" class="small" type="submit">Ввести</button>
+      </form>
+      <button id="spin" class="gold" disabled type="button">Крутить!</button>
+      <p id="wheel-notice" class="note">Заканчивается 10 января в 22:00 UTC+0</p>
+      <p id="wheel-status" class="note" aria-live="polite"></p>
+      <details id="wheel-admin" hidden>
+        <summary>Промокоды · админка</summary>
+        <button id="create-promo" class="small" type="button">Создать промокод</button>
+        <div id="promo-result" hidden>
+          <label class="sr-only" for="new-promo">Новый промокод</label>
+          <input id="new-promo" readonly>
+          <button id="copy-promo" class="small" type="button">Копировать</button>
+        </div>
+        <p id="promo-status" class="note" aria-live="polite"></p>
+      </details>
+    </section>
+    <section id="faq" class="screen" hidden>
+      <div class="card faq">
+        <div class="ornament" aria-hidden="true">✦</div>
+        <h2>Q&amp;A</h2>
+        <details open><summary>Как проходит анализ по стратегии?</summary><p>Вы выбираете актив и длительность сделки. Бот определяет направление по цвету свечи M5 и времени до её закрытия. Выбранная длительность задаёт таймер сделки.</p></details>
+        <details open><summary>Как работает режим «По нейросети»?</summary><p>Бот сравнивает до восьми валютных пар OTC и ищет лучший вход прямо сейчас. Он проверяет, совпадает ли недавнее движение цены с направлением сигнала, и ищет подтверждения на графике. Если подходит несколько пар, выбирает ту, где подтверждений больше. При равенстве учитывает силу движения цены.</p><p>Экспирация всегда одна минута (М1). Если условия для входа не сложились, бот сообщает, что сигнала пока нет.</p></details>
+        <details><summary>Что показывает таймер?</summary><p>Сначала таймер показывает время до входа, затем время до окончания сделки. Для разворота по текущей M5 вход запланирован за секунду до её закрытия.</p></details>
+        <details><summary>Как читать свечу?</summary><figure class="candle-example" aria-label="Пример растущей и падающей свечей"><i></i><i></i><i></i><i></i><i></i></figure><p>Тело показывает цену открытия и закрытия, а тени — максимум и минимум.</p></details>
+        <details><summary>Какие паттерны проверяет бот?</summary><p>На закрытых M1 бот ищет бычье и медвежье поглощение, бычий и медвежий харами, молот и падающую звезду. Найденные паттерны видны рядом с прогнозом.</p></details>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
