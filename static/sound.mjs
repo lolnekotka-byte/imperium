@@ -4,6 +4,9 @@ export function mountSound(button) {
   let enabled = true;
   try { enabled = localStorage.getItem(preferenceKey) !== 'false'; } catch {}
   const AudioContext = window.AudioContext || window.webkitAudioContext;
+  const nativeMusic = !AudioContext || /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let player;
   let context;
   let output;
   let musicLevel;
@@ -43,8 +46,23 @@ export function mountSound(button) {
     } catch {}
     finally { musicPending = false; }
   }
+  function startNativeMusic() {
+    if (!player) {
+      player = new Audio('/media/music.mp3');
+      player.loop = true;
+      player.volume = .30;
+    }
+    if (player.paused) void player.play().catch(() => {});
+  }
   function wake() {
-    if (!AudioContext || !enabled || document.hidden) return;
+    if (!enabled || document.hidden) return;
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch {}
+    if (nativeMusic) startNativeMusic();
+    if (!AudioContext) return;
     if (!context) {
       context = new AudioContext();
       output = context.createGain();
@@ -60,15 +78,18 @@ export function mountSound(button) {
       }
     }
     void context.resume().catch(() => {});
-    void startMusic();
+    if (!nativeMusic) void startMusic();
   }
-  document.addEventListener('click',event => {
+  function wakeOnTap(event) {
     if (event.isTrusted && !button.contains(event.target)) wake();
-  },true);
+  }
+  document.addEventListener('touchend',wakeOnTap,{capture:true,passive:true});
+  document.addEventListener('click',wakeOnTap,true);
   document.addEventListener('visibilitychange',() => {
     if (document.hidden) {
+      player?.pause();
       if (context) void context.suspend().catch(() => {});
-    } else if (context) wake();
+    } else if (context || player) wake();
   });
   button.addEventListener('click',() => {
     enabled = !enabled;
@@ -77,10 +98,11 @@ export function mountSound(button) {
     showState();
     if (output) output.gain.value = enabled ? 1 : 0;
     if (enabled) wake();
-    else if (context) {
+    else {
+      player?.pause();
       for (const effect of activeEffects) effect.stop();
       activeEffects.clear();
-      void context.suspend().catch(() => {});
+      if (context) void context.suspend().catch(() => {});
     }
   });
   showState();

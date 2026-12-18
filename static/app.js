@@ -170,7 +170,7 @@ async function runAnalysis(pair, expiry = 60) {
   activeSignal = undefined;
   byId('trade-details').hidden = false;
   byId('feedback').hidden = true;
-  byId('scanned-pair').textContent = quick ? 'Сравниваем валютные пары OTC' : label;
+  byId('scanned-pair').textContent = quick ? 'Сравниваем активы' : label;
   screenTo('scan');
   const startedAt = performance.now();
   let result;

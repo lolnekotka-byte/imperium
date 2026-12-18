@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { pairs, expiries, customExpiry, allowedExpiry, marketProvider, snapshot, liveWindow, FeedError } from './market.mjs';
 import { analyze, confirmationWindow } from './static/strategy.mjs';
 import { quickEntryLead } from './static/quick-start.mjs';
-import { quickAssets, recheckQuickMarket, scanQuickMarket } from './quick-market.mjs';
+import { quickAssets, scanQuickMarket } from './quick-market.mjs';
 import { wheelIsOpen, wheelStop } from './static/wheel.mjs';
 
 const base = fileURLToPath(new URL('./static/', import.meta.url));
@@ -205,26 +205,20 @@ async function handle(req, res) {
   });
   if (pathname === '/api/quick-start' && req.method === 'POST') {
     if (!quickScan || Date.now() >= quickScan.until) {
-      const pending = scanQuickMarket();
-      quickScan = { pending, until:Date.now() + 30000 };
+      const scan = { until:Infinity };
+      scan.pending = scanQuickMarket().then(result => {
+        scan.until = result.state === 'signal'
+          ? Math.min(result.entryAt - quickEntryLead, result.decidedAt + 5000 - result.quoteAgeMs)
+          : Date.now() + 1000;
+        return result;
+      }, error => {
+        scan.until = Date.now();
+        throw error;
+      });
+      quickScan = scan;
     }
-    const scan = quickScan;
-    let result = await scan.pending;
-    const now = Date.now();
-    if (result.state === 'signal' && result.entryAt - now >= quickEntryLead && now - result.decidedAt > 5000) {
-      if (!scan.recheck || now - scan.recheck.startedAt >= 8000) {
-        scan.recheck = { startedAt:now, pending:recheckQuickMarket(result) };
-      }
-      result = await scan.recheck.pending;
-      if (result.state === 'signal' && Date.now() - result.decidedAt > 5000) {
-        result = { state:'no_signal', message:'Ждём свежего подтверждения сигнала.', scanned:result.scanned };
-      }
-    }
-    const serverNow = Date.now();
-    if (result.state === 'signal' && result.entryAt - serverNow < quickEntryLead) {
-      return json(res, { state:'no_signal', message:'Окно быстрого входа прошло. Попробуйте чуть позже.', serverNow, scanned:result.scanned });
-    }
-    return json(res, { ...result, serverNow });
+    const result = await quickScan.pending;
+    return json(res, { ...result, serverNow:Date.now() });
   }
   if (pathname === '/api/analyze' && req.method === 'POST') {
     const { pair, expiry, confirmAt } = await body(req);
