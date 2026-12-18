@@ -49,7 +49,7 @@ async function request(path, data) {
   });
   const result = await response.json();
   if (result.accessRequired) {
-    if (screen !== 'invite-gate') showInviteGate('Попросите администратора прислать приглашение.');
+    if (screen !== 'invite-gate') showInviteGate(result.error);
     throw Object.assign(new Error(result.error),{accessRequired:true});
   }
   if (!response.ok) throw new Error(result.error || 'Сервис временно недоступен.');
@@ -78,11 +78,12 @@ async function loadConfig() {
     return await request('/api/config');
   } catch (error) {
     if (!error.accessRequired) throw error;
-    if (!tg?.initData) throw new Error('Откройте ссылку-приглашение в Telegram.');
-    if (!new URLSearchParams(tg.initData).has('start_param')) {
-      throw new Error('Попросите администратора прислать приглашение.');
+    if (!new URLSearchParams(tg?.initData).has('start_param')) throw error;
+    try {
+      await request('/api/access/redeem',{});
+    } catch (redeemError) {
+      throw new Error(redeemError.message + ' ' + error.message);
     }
-    await request('/api/access/redeem',{});
     return request('/api/config');
   }
 }

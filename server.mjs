@@ -162,7 +162,16 @@ async function handle(req, res) {
     return json(res, { ok:true });
   }
   if (token && pathname.startsWith('/api/') && !hasAccess(id)) {
-    return json(res, { accessRequired:true, error:'Вход по приглашению.' }, id ? 403 : 401);
+    if (id) {
+      return json(res, {
+        accessRequired:true,
+        error:'Попросите администратора прислать приглашение. Ваш Telegram ID: ' + id
+      }, 403);
+    }
+    const error = req.headers['x-telegram-init-data']
+      ? 'Сервер не подтвердил вход через Telegram. Закройте приложение и откройте его снова из профиля бота.'
+      : 'Откройте Mini App из профиля бота в Telegram.';
+    return json(res, { error }, 401);
   }
   if (pathname.startsWith('/api/access/admin/') && req.method === 'POST') {
     if (!canManageInvites(id)) return json(res, { error:'Доступно только администратору.' }, 403);
