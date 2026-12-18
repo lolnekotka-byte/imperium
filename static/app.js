@@ -209,7 +209,6 @@ async function runAnalysis(pair, expiry = 60) {
   const ready = result.state === 'signal' && !isLate;
   byId('direction').hidden = !ready;
   byId('signal-shield').hidden = !ready;
-  byId('sample-label').hidden = demo || !config.synthetic;
   byId('timing').hidden = !ready;
   byId('outcomes').hidden = true;
   byId('signal').classList.toggle('signal-enter',ready);

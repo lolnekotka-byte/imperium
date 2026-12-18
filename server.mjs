@@ -71,11 +71,11 @@ function user(req) {
 function validTelegramId(id) {
   return typeof id === 'string' && /^[1-9]\d{0,15}$/.test(id);
 }
-function canManageInvites(id) {
+function isAdmin(id) {
   return inviteAdmins.has(id) || wheelAdmins.has(id);
 }
 function hasAccess(id) {
-  return Boolean(id && (allowed.has(id) || canManageInvites(id) ||
+  return Boolean(id && (allowed.has(id) || isAdmin(id) ||
     db.prepare('SELECT 1 FROM app_members WHERE user_id=?').get(id)));
 }
 function redeemInvite({id, startParam}) {
@@ -174,7 +174,7 @@ async function handle(req, res) {
     return json(res, { error }, 401);
   }
   if (pathname.startsWith('/api/access/admin/') && req.method === 'POST') {
-    if (!canManageInvites(id)) return json(res, { error:'Доступно только администратору.' }, 403);
+    if (!isAdmin(id)) return json(res, { error:'Доступно только администратору.' }, 403);
     const { recipientId } = (await body(req)) || {};
     if (recipientId !== undefined && !validTelegramId(recipientId)) {
       return json(res, { error:'Введите числовой Telegram ID.' }, 400);
@@ -190,7 +190,7 @@ async function handle(req, res) {
     }
     if (pathname === '/api/access/admin/revoke') {
       if (!recipientId) return json(res, { error:'Введите числовой Telegram ID.' }, 400);
-      if (allowed.has(recipientId) || canManageInvites(recipientId)) {
+      if (allowed.has(recipientId) || isAdmin(recipientId)) {
         return json(res, { error:'Этот доступ задан в настройках сервера.' }, 409);
       }
       db.prepare('DELETE FROM app_members WHERE user_id=?').run(recipientId);
@@ -198,11 +198,15 @@ async function handle(req, res) {
     }
   }
   if (pathname === '/api/config' && req.method === 'GET') return json(res, {
-    pairs, expiries, customExpiry, quickPairs:quickAssets, wheelEnabled:Boolean(db), wheelAdmin:wheelAdmins.has(id),
-    inviteAdmin:canManageInvites(id),
-    serverNow:Date.now(), customEffects, synthetic:marketProvider === 'synthetic',
+    pairs, expiries, customExpiry, quickPairs:quickAssets, wheelEnabled:Boolean(db), wheelAdmin:isAdmin(id),
+    inviteAdmin:isAdmin(id),
+    serverNow:Date.now(), customEffects,
     demoAllowed: !token && process.env.ALLOW_DEMO === '1'
   });
+  if (token && marketProvider === 'synthetic' && req.method === 'POST' &&
+      (pathname === '/api/analyze' || pathname === '/api/quick-start')) {
+    return json(res, { state:'market_unavailable', message:'Сигнал пока недоступен.', serverNow:Date.now() });
+  }
   if (pathname === '/api/quick-start' && req.method === 'POST') {
     if (!quickScan || Date.now() >= quickScan.until) {
       const pending = scanQuickMarket();
@@ -257,7 +261,7 @@ async function handle(req, res) {
     if (!wheelIsOpen(Date.now())) return json(res, { error:'Новогоднее колесо сейчас закрыто.' }, 410);
     if (pathname === '/api/wheel/status' && req.method === 'GET') return json(res, wheelAction(pathname,id));
     if (pathname === '/api/wheel/admin/promos' && req.method === 'POST') {
-      if (!wheelAdmins.has(id)) return json(res, { error:'Доступно только администратору.' }, 403);
+      if (!isAdmin(id)) return json(res, { error:'Доступно только администратору.' }, 403);
       return json(res, wheelAction(pathname,id), 201);
     }
     if (pathname === '/api/wheel/spin' && req.method === 'POST') {
