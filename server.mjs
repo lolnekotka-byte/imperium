@@ -203,10 +203,6 @@ async function handle(req, res) {
     serverNow:Date.now(), customEffects,
     demoAllowed: !token && process.env.ALLOW_DEMO === '1'
   });
-  if (token && marketProvider === 'synthetic' && req.method === 'POST' &&
-      (pathname === '/api/analyze' || pathname === '/api/quick-start')) {
-    return json(res, { state:'market_unavailable', message:'Сигнал пока недоступен.', serverNow:Date.now() });
-  }
   if (pathname === '/api/quick-start' && req.method === 'POST') {
     if (!quickScan || Date.now() >= quickScan.until) {
       const pending = scanQuickMarket();
