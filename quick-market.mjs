@@ -1,16 +1,7 @@
-import { pairs, marketProvider, snapshot, liveWindow } from './market.mjs';
-import { selectQuickSignal } from './static/quick-start.mjs';
-import { isOtc, isWeekend } from './static/market-hours.mjs';
+import { pairs, snapshot, liveWindow } from './market.mjs';
+import { quickPairs, selectQuickSignal } from './static/quick-start.mjs';
 
-export function quickAssetsFor(weekend, eligible = () => true) {
-  const available = pairs.filter(asset => (!weekend || isOtc(asset.id)) && eligible(asset.id));
-  return marketProvider === 'otcfeed'
-    ? ['forex','crypto','stocks'].flatMap(category =>
-      available.filter(asset => asset.category === category && asset.feed).slice(0,4).map(asset => asset.id))
-    : available.map(asset => asset.id);
-}
-
-export const quickAssets = [...new Set([...quickAssetsFor(false), ...quickAssetsFor(true)])];
+export const quickAssets = quickPairs.filter(id => pairs.some(asset => asset.id === id && asset.feed));
 
 function rankSnapshots(snapshots) {
   const now = Date.now();
@@ -20,14 +11,25 @@ function rankSnapshots(snapshots) {
   return { ...result, scanned:snapshots.length, decidedAt:now, quoteAgeMs };
 }
 
-export async function scanQuickMarket(eligible) {
-  const candidates = quickAssetsFor(isWeekend(Date.now()),eligible);
-  const read = async pair => ({ pair, data:liveWindow(await snapshot(pair)) });
-  const attempts = [];
-  const batch = marketProvider === 'otcfeed' ? 6 : Math.max(1,candidates.length);
-  for (let index=0;index<candidates.length;index+=batch) {
-    attempts.push(...await Promise.allSettled(candidates.slice(index,index+batch).map(read)));
-  }
+export async function scanQuickMarket() {
+  const attempts = await Promise.allSettled(quickAssets.map(async pair =>
+    ({ pair, data:liveWindow(await snapshot(pair)) })));
   const snapshots = attempts.filter(attempt => attempt.status === 'fulfilled').map(attempt => attempt.value);
+  if (snapshots.length === 0) {
+    return { state:'market_unavailable', message:'Свежие котировки для быстрого старта недоступны.', scanned:0 };
+  }
   return rankSnapshots(snapshots);
+}
+
+export async function recheckQuickMarket(original) {
+  try {
+    const data = liveWindow(await snapshot(original.pair));
+    const latest = rankSnapshots([{ pair:original.pair, data }]);
+    if (latest.state === 'signal' && latest.direction === original.direction && latest.entryAt === original.entryAt) {
+      return { ...latest, scanned:original.scanned };
+    }
+  } catch {
+    // A cached recommendation must not survive a failed quote refresh.
+  }
+  return { state:'no_signal', message:'Сигнал не подтвердился при обновлении котировки.', scanned:original.scanned };
 }
