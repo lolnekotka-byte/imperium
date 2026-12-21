@@ -200,7 +200,7 @@ async function runAnalysis(pair, expiry = 60) {
   void sound.play('reveal');
   byId('signal-shield').className = result.direction;
   byId('signal-arrow').textContent = result.direction === 'up' ? '↑' : '↓';
-  byId('signal-direction').textContent = (result.source === 'random_demo' ? 'Демо · ' : '') + (result.direction === 'up' ? 'На повышение' : 'На понижение');
+  byId('signal-direction').textContent = (result.source === 'random_demo' ? : '') + (result.direction === 'up' ? 'На повышение' : 'На понижение');
   activeSignal = {...result,clockOffset};
   updateTimer();
 }
