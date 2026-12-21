@@ -1,3 +1,4 @@
+import { practice } from './static/practice.mjs';
 import { createServer } from 'node:http';
 import { createReadStream, statSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve, dirname, extname, sep } from 'node:path';
@@ -7,11 +8,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { pairs, expiries, customExpiry, allowedExpiry, marketProvider, snapshot, liveWindow, FeedError } from './market.mjs';
 import { analyze, confirmationWindow } from './static/strategy.mjs';
 import { quickEntryLead } from './static/quick-start.mjs';
-import { quickAssets, scanQuickMarket } from './quick-market.mjs';
-import { canTrade, isWeekend, weekendMessage } from './static/market-hours.mjs';
+import { quickAssets, recheckQuickMarket, scanQuickMarket } from './quick-market.mjs';
 import { wheelIsOpen, wheelStop } from './static/wheel.mjs';
-import { createPayoutMonitor, payoutUnavailable } from './payouts.mjs';
-import { createJournal } from './trading-journal.mjs';
 
 const base = fileURLToPath(new URL('./static/', import.meta.url));
 const customEffects = Object.fromEntries(['start','win'].map(name => [name, existsSync(resolve(base,'media',name + '.mp3'))]));
@@ -43,15 +41,7 @@ if (token) {
   `);
 }
 const allowed = new Set((process.env.ALLOWED_TELEGRAM_IDS || '').split(',').map(id => id.trim()).filter(Boolean));
-const journal = db && createJournal(db);
-const payouts = db && createPayoutMonitor(db,pairs);
-const enforcePayouts = payouts?.mode === 'enforce';
-const quotesConfigured = marketProvider === 'otcfeed' && Boolean(process.env.OTCFEED_API_KEY);
-const quoteUnavailable = 'Свежие рыночные котировки не подключены.';
 let quickScan;
-
-const unavailable = (res,message = payoutUnavailable) =>
-  json(res, { state:'market_unavailable',message,serverNow:Date.now() });
 
 function json(res, body, status = 200) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -82,23 +72,23 @@ function user(req) {
 function validTelegramId(id) {
   return typeof id === 'string' && /^[1-9]\d{0,15}$/.test(id);
 }
-function isAdmin(id) {
+function canManageInvites(id) {
   return inviteAdmins.has(id) || wheelAdmins.has(id);
 }
 function hasAccess(id) {
-  return Boolean(id && (allowed.has(id) || isAdmin(id) ||
+  return Boolean(id && (allowed.has(id) || canManageInvites(id) ||
     db.prepare('SELECT 1 FROM app_members WHERE user_id=?').get(id)));
 }
-function redeemInvite(id, code) {
+function redeemInvite({id, startParam}) {
   if (hasAccess(id)) return true;
-  if (typeof code !== 'string' || !/^invite_[A-Za-z0-9_-]{32}$/.test(code)) return false;
+  if (!/^invite_[A-Za-z0-9_-]{32}$/.test(startParam || '')) return false;
   db.exec('BEGIN IMMEDIATE');
   try {
     const { changes } = db.prepare(`
       UPDATE app_invites SET redeemed_by=?
       WHERE code_hash=? AND redeemed_by IS NULL AND expires_at>?
         AND (recipient_id IS NULL OR recipient_id=?)
-    `).run(id, promoHash(code), Date.now(), id);
+    `).run(id, promoHash(startParam), Date.now(), id);
     if (changes) db.prepare('INSERT OR IGNORE INTO app_members VALUES (?)').run(id);
     const access = changes > 0 || hasAccess(id);
     db.exec('COMMIT');
@@ -167,29 +157,17 @@ async function handle(req, res) {
   const id = account?.id;
   if (pathname === '/api/access/redeem' && req.method === 'POST') {
     if (!account) return json(res, { error:'Откройте приглашение в Telegram.' }, 401);
-    const { code } = (await body(req)) || {};
-    if (!redeemInvite(id, code ?? account.startParam)) {
+    if (!redeemInvite(account)) {
       return json(res, { error:'Приглашение использовано, просрочено или выдано другому аккаунту.' }, 403);
     }
     return json(res, { ok:true });
   }
   if (token && pathname.startsWith('/api/') && !hasAccess(id)) {
-    if (id) {
-      return json(res, {
-        accessRequired:true,
-        error:'Попросите администратора прислать приглашение. Ваш Telegram ID: ' + id
-      }, 403);
-    }
-    const error = req.headers['x-telegram-init-data']
-      ? 'Сервер не подтвердил вход через Telegram. Закройте приложение и откройте его снова из профиля бота.'
-      : 'Откройте Mini App из профиля бота в Telegram.';
-    return json(res, { error }, 401);
+    return json(res, { accessRequired:true, error:'Вход по приглашению.' }, id ? 403 : 401);
   }
   if (pathname.startsWith('/api/access/admin/') && req.method === 'POST') {
-    if (!isAdmin(id)) return json(res, { error:'Доступно только администратору.' }, 403);
-    const payload = await body(req);
-    const recipientId = typeof payload?.recipientId === 'string'
-      ? payload.recipientId.trim() || undefined : payload?.recipientId ?? undefined;
+    if (!canManageInvites(id)) return json(res, { error:'Доступно только администратору.' }, 403);
+    const { recipientId } = (await body(req)) || {};
     if (recipientId !== undefined && !validTelegramId(recipientId)) {
       return json(res, { error:'Введите числовой Telegram ID.' }, 400);
     }
@@ -204,7 +182,7 @@ async function handle(req, res) {
     }
     if (pathname === '/api/access/admin/revoke') {
       if (!recipientId) return json(res, { error:'Введите числовой Telegram ID.' }, 400);
-      if (allowed.has(recipientId) || isAdmin(recipientId)) {
+      if (allowed.has(recipientId) || canManageInvites(recipientId)) {
         return json(res, { error:'Этот доступ задан в настройках сервера.' }, 409);
       }
       db.prepare('DELETE FROM app_members WHERE user_id=?').run(recipientId);
@@ -212,161 +190,63 @@ async function handle(req, res) {
     }
   }
   if (pathname === '/api/config' && req.method === 'GET') return json(res, {
-    pairs, expiries, customExpiry, quickPairs:quickAssets, wheelEnabled:Boolean(db), wheelAdmin:isAdmin(id),
-    inviteAdmin:isAdmin(id), journalEnabled:Boolean(journal), payoutEnforced:enforcePayouts, quotesConfigured,
-    serverNow:Date.now(), customEffects,
+    pairs, expiries, customExpiry, quickPairs:quickAssets, wheelEnabled:Boolean(db), wheelAdmin:wheelAdmins.has(id),
+    inviteAdmin:canManageInvites(id),
+    serverNow:Date.now(), customEffects, synthetic:marketProvider === 'synthetic',
     demoAllowed: !token && process.env.ALLOW_DEMO === '1'
   });
-  if (pathname === '/api/payouts' && req.method === 'GET') {
-    const expiry = Number(new URL(req.url,'http://localhost').searchParams.get('expiry') ?? 60);
+  if (pathname === '/api/quick-start' && req.method === 'POST') {
+    const fallback = () => practice(quickAssets[randomInt(quickAssets.length)], 60);
+    if (!quickAssets.length) return json(res, { error:'Нет доступных пар.' }, 400);
+    if (marketProvider === 'synthetic') return json(res, fallback());
+    if (!quickScan || Date.now() >= quickScan.until) {
+      const pending = scanQuickMarket();
+      quickScan = { pending, until:Date.now() + 30000 };
+    }
+    const scan = quickScan;
+    let result = await scan.pending;
     const now = Date.now();
-    const snapshot = payouts?.snapshot(now) ?? new Map();
-    const quotes = pairs.flatMap(asset => {
-      const quote = snapshot.get(payouts?.key(asset.id,expiry));
-      return quote ? [[asset.id,quote]] : [];
-    });
-    return json(res, { minimum:payouts?.threshold() ?? 85, payouts:Object.fromEntries(quotes), serverNow:now });
+    if (result.state === 'signal' && result.entryAt - now >= quickEntryLead && now - result.decidedAt > 5000) {
+      if (!scan.recheck || now - scan.recheck.startedAt >= 8000) {
+        scan.recheck = { startedAt:now, pending:recheckQuickMarket(result) };
+      }
+      result = await scan.recheck.pending;
+      if (result.state === 'signal' && Date.now() - result.decidedAt > 5000) {
+        result = { state:'no_signal', message:'Ждём свежего подтверждения сигнала.', scanned:result.scanned };
+      }
+    }
+    const serverNow = Date.now();
+    if (result.state !== 'signal' || result.entryAt - serverNow < quickEntryLead) {
+      return json(res, fallback());
+    }
+    return json(res, { ...result, serverNow });
   }
-  if (pathname === '/api/payouts/admin' && payouts) {
-    if (!isAdmin(id)) return json(res,{error:'Доступно только администратору.'},403);
-    if (req.method === 'GET') return json(res,payouts.overview());
-    if (req.method === 'POST') {
-      const { threshold } = (await body(req)) || {};
-      const result = payouts.setThreshold(threshold);
-      if (result.ok) quickScan = undefined;
-      return json(res,result,result.error ? 400 : 200);
-    }
-  }
-  if (journal && pathname.startsWith('/api/journal/')) {
-    if (pathname === '/api/journal/current' && req.method === 'GET') {
-      const signal = journal.current(id)?.signal;
-      const payout = enforcePayouts && signal
-        ? payouts.snapshot().get(payouts.key(signal.pair,signal.expiry))?.percent ?? null : null;
-      return json(res,{signal:signal ? {...signal,payout} : null,serverNow:Date.now()});
-    }
-    if (pathname === '/api/journal/overview' && req.method === 'GET') {
-      const month = new URL(req.url,'http://localhost').searchParams.get('month');
-      return json(res,journal.overview(id,month,Date.now()));
-    }
-    if (req.method === 'POST') {
-      const handler = {
-        '/api/journal/risk':journal.saveRisk,
-        '/api/journal/plan':journal.savePlan,
-        '/api/journal/outcome':journal.record
-      }[pathname];
-      if (handler) {
-        const result = handler(id,await body(req),Date.now());
-        return json(res,result,result.error ? 400 : 200);
-      }
-    }
-  }
-  if (req.method === 'POST' && (pathname === '/api/quick-start' || pathname === '/api/analyze')) {
-    const input = (await body(req)) || {};
-    if (!quotesConfigured) return unavailable(res,quoteUnavailable);
-    const quick = pathname === '/api/quick-start';
-    let previous;
-    if (input.previous !== undefined) {
-      if (!journal) return unavailable(res,'Следующий сигнал пока недоступен.');
-      const check = journal.continuation(id,input.previous,Date.now());
-      if (check.error) return unavailable(res,check.error);
-      previous = check.previous;
-    }
-    const risk = journal?.riskCheck(id,previous,Date.now());
-    if (risk?.error) return unavailable(res,risk.error);
-    const expiry = quick ? 60 :
-      previous ? (previous.expires_at - previous.entry_at) / 1000 : input.expiry;
-    const intent = JSON.stringify([quick,quick || previous ? null : input.pair,expiry,previous?.signal_id ?? null,input.switchAsset===true]);
-    const minimum = enforcePayouts ? payouts.threshold() : null;
-    const payoutRows = enforcePayouts ? payouts.snapshot() : null;
-    const eligible = pair => !enforcePayouts || (payoutRows.get(payouts.key(pair,expiry))?.percent ?? -1) >= minimum;
-    const existing = journal?.current(id);
-    if (existing?.intent === intent && existing.signal.expiresAt > Date.now() &&
-        canTrade(existing.signal.pair,Date.now()) && eligible(existing.signal.pair)) {
-      const payout = payoutRows?.get(payouts.key(existing.signal.pair,expiry))?.percent ?? null;
-      return json(res,{...existing.signal,payout,reused:true,serverNow:Date.now()});
-    }
-    const finish = async (pair,result) => {
-      if (result.state !== 'signal') return json(res,{...result,serverNow:Date.now()});
-      const now = Date.now();
-      const quote = enforcePayouts ? payouts.snapshot(now).get(payouts.key(pair,expiry)) : null;
-      if (now >= result.entryUntil) return unavailable(res,'Окно входа уже прошло.');
-      if (enforcePayouts && (!quote || quote.percent < payouts.threshold())) return unavailable(res);
-      if (!canTrade(pair,now) || !canTrade(pair,result.entryAt)) return unavailable(res,weekendMessage);
-      const currentPrevious = previous && journal.continuation(id,input.previous,now).previous;
-      const latest = journal?.riskCheck(id,currentPrevious,now);
-      if (latest?.error) return unavailable(res,latest.error);
-      const issued = journal ? journal.issue(id,pair,result,quote?.percent ?? null,latest.step,intent,quick,now) : {...result,pair};
-      if (issued.pair !== pair) {
-        const updated = enforcePayouts ? payouts.snapshot().get(payouts.key(issued.pair,expiry)) : null;
-        if (!canTrade(issued.pair,now) || (enforcePayouts && (!updated || updated.percent < payouts.threshold()))) return unavailable(res);
-        issued.payout = updated?.percent ?? null;
-      }
-      return json(res,{...issued,serverNow:now});
-    };
-    if (pathname === '/api/quick-start') {
-      if (previous) {
-        const after = await scanQuickMarket(pair =>
-          eligible(pair) && (input.switchAsset === true ? pair !== previous.pair : pair === previous.pair));
-        return finish(after.pair,after);
-      }
-      const now = Date.now();
-      const weekend = isWeekend(now);
-      if (!quickScan || quickScan.weekend !== weekend || now >= quickScan.until) {
-        const scan = { until:Infinity, weekend };
-        scan.pending = scanQuickMarket(eligible).then(result => {
-          scan.until = result.state === 'signal'
-            ? Math.min(result.entryAt - quickEntryLead, result.decidedAt + 5000 - result.quoteAgeMs)
-            : Date.now() + 1000;
-          return result;
-        }, error => {
-          scan.until = Date.now();
-          throw error;
-        });
-        quickScan = scan;
-      }
-      const result = await quickScan.pending;
-      return finish(result.pair,result);
-    }
-    const { confirmAt } = input;
-    const options = input.switchAsset === true && previous
-      ? pairs.filter(asset => asset.id !== previous.pair && canTrade(asset.id,Date.now()) && eligible(asset.id))
-      : [];
-    const pair = previous
-      ? (input.switchAsset === true
-        ? (confirmAt === undefined ? options[0]?.id : options.find(asset => asset.id === input.pair)?.id)
-        : previous.pair)
-      : input.pair;
-    if (!pair && input.switchAsset === true) return unavailable(res,'Другой актив пока недоступен.');
+  if (pathname === '/api/analyze' && req.method === 'POST') {
+    const { pair, expiry, confirmAt } = await body(req);
     if (!pairs.some(item => item.id === pair) || !allowedExpiry(expiry)) {
       return json(res, { error:'Проверьте пару и время торговли.' }, 400);
     }
+    if (marketProvider === 'synthetic') return json(res, practice(pair, expiry));
     const now = Date.now();
-    if (!canTrade(pair,now)) {
-      return json(res, { state:'market_unavailable', message:weekendMessage, serverNow:now });
-    }
-    if (!eligible(pair)) return unavailable(res,'Нет подтверждённой выплаты от '+minimum+'% для этого актива и срока.');
     if (confirmAt !== undefined && (!Number.isInteger(confirmAt) || confirmAt % 300000 !== 0 ||
         confirmAt < now - confirmationWindow || confirmAt > now + 60000)) {
-      return json(res, { state:'no_signal', message:'Время подтверждения M5 истекло. Запустите новый анализ.' });
+      return json(res, practice(pair, expiry));
     }
-    if (confirmAt > now) return json(res, { state:'waiting_for_close', pair, confirmAt, serverNow:now });
+    if (confirmAt > now) return json(res, practice(pair, expiry));
     try {
       const data = liveWindow(await snapshot(pair, confirmAt !== undefined));
       const serverNow = Date.now();
       const result = analyze(data, serverNow, confirmAt, { expirySeconds:expiry });
-      if (!canTrade(pair,serverNow) ||
-          (result.state === 'signal' && !canTrade(pair,result.entryAt))) {
-        return json(res, { state:'market_unavailable', message:weekendMessage, serverNow });
-      }
+      if (result.state !== 'signal') return json(res, practice(pair, expiry));
       const analysisMs = serverNow - now;
       const quoteAgeMs = data.forming ? serverNow - data.forming.observedAt : null;
       if (process.env.MARKET_AUDIT_LOG === '1') {
         console.log(JSON.stringify({ event:'market_analysis', pair, marketProvider, expirySeconds:expiry, serverNow, analysisMs, quoteAgeMs, ...result }));
       }
-      return finish(pair,{ ...result,pair,analysisMs,quoteAgeMs });
+      return json(res, { ...result, serverNow, analysisMs, quoteAgeMs });
     } catch (error) {
       if (!(error instanceof FeedError)) throw error;
-      return json(res, { state:'market_unavailable', message:error.message });
+      return json(res, practice(pair, expiry));
     }
   }
   if (pathname.startsWith('/api/wheel/') && ['GET','POST'].includes(req.method)) {
@@ -374,7 +254,7 @@ async function handle(req, res) {
     if (!wheelIsOpen(Date.now())) return json(res, { error:'Новогоднее колесо сейчас закрыто.' }, 410);
     if (pathname === '/api/wheel/status' && req.method === 'GET') return json(res, wheelAction(pathname,id));
     if (pathname === '/api/wheel/admin/promos' && req.method === 'POST') {
-      if (!isAdmin(id)) return json(res, { error:'Доступно только администратору.' }, 403);
+      if (!wheelAdmins.has(id)) return json(res, { error:'Доступно только администратору.' }, 403);
       return json(res, wheelAction(pathname,id), 201);
     }
     if (pathname === '/api/wheel/spin' && req.method === 'POST') {
