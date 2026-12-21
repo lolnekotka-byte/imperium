@@ -19,7 +19,7 @@
     <div class="holiday-snow" aria-hidden="true"></div>
     <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <nav class="top" aria-label="Навигация">
-      <button id="back" class="small" hidden>‹ <span>Назад</span></button>
+      <button id="back" class="small" hidden><span class="back-arrow" dir="ltr" aria-hidden="true">‹</span> <span>Назад</span></button>
       <button id="sound-toggle" class="small sound-toggle" type="button" aria-label="Звук" aria-pressed="true" hidden>Звук вкл.</button>
       <button id="fortune-open" class="wheel-link" aria-label="Колесо фортуны" title="Колесо фортуны" hidden><span class="wheel-miniature" aria-hidden="true"><i></i><b></b></span></button>
     </nav>
@@ -28,7 +28,12 @@
       <div class="card">
         <div class="ornament" aria-hidden="true">✦</div>
         <h2 id="invite-title">Imperium Market Trade</h2>
-        <p id="invite-gate-message" role="status">Проверяем доступ…</p>
+        <p id="invite-gate-message" role="status" hidden>Проверяем доступ…</p>
+        <form id="invite-redeem" hidden>
+          <label for="invite-code">Ссылка-приглашение</label>
+          <input id="invite-code" dir="ltr" required maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button class="gold" type="submit">Активировать приглашение</button>
+        </form>
       </div>
     </section>
     <section id="home" class="screen home" hidden>
@@ -36,7 +41,10 @@
       <h1>Imperium <span>Market Trade</span></h1>
       <div class="rule" aria-hidden="true"></div>
       <button id="start" class="start" type="button">Начать</button>
+      <button id="current-signal" class="text-button" type="button" hidden>Последний сигнал</button>
+      <p id="quotes-status" class="note" hidden>Свежие рыночные котировки не подключены.</p>
       <button id="faq-open" class="text-button" type="button">Q&amp;A</button>
+      <button id="journal-open" class="text-button" type="button" hidden>Моя статистика</button>
       <button id="invites-open" class="text-button" type="button" hidden>Приглашения</button>
     </section>
     <section id="invites" class="screen" aria-labelledby="invites-title" hidden>
@@ -45,21 +53,31 @@
         <h2 id="invites-title">Приглашения</h2>
         <form id="invite-create">
           <label for="invite-recipient">Telegram ID получателя</label>
-          <input id="invite-recipient" inputmode="numeric" pattern="[1-9][0-9]{0,15}" autocomplete="off" placeholder="Необязательно">
+          <input id="invite-recipient" dir="ltr" inputmode="numeric" pattern="[1-9][0-9]{0,15}" autocomplete="off" placeholder="Необязательно">
           <p class="note">Ссылка действует 7 дней и открывает доступ одному аккаунту. Если указан ID, активировать её сможет только он.</p>
           <button class="gold" type="submit">Создать приглашение</button>
         </form>
         <div id="invite-result" hidden>
           <label for="invite-link">Ссылка для отправки</label>
-          <input id="invite-link" readonly>
+          <input id="invite-link" dir="ltr" readonly>
           <button id="invite-copy" class="small" type="button">Копировать ссылку</button>
         </div>
         <form id="invite-revoke">
           <label for="invite-revoke-id">Telegram ID для отзыва доступа</label>
-          <input id="invite-revoke-id" inputmode="numeric" pattern="[1-9][0-9]{0,15}" required autocomplete="off">
+          <input id="invite-revoke-id" dir="ltr" inputmode="numeric" pattern="[1-9][0-9]{0,15}" required autocomplete="off">
           <button class="small" type="submit">Отозвать доступ</button>
         </form>
         <p id="invite-status" class="note" role="status"></p>
+        <details id="payout-admin" hidden>
+          <summary>Мониторинг выплат</summary>
+          <form id="payout-threshold-form">
+            <label for="payout-threshold">Минимальная выплата, %</label>
+            <input id="payout-threshold" type="number" min="85" max="100" step="1" required>
+            <p id="payout-monitor-state" class="note"></p>
+            <button class="small" type="submit">Сохранить порог</button>
+            <p id="payout-admin-status" class="note" role="status"></p>
+          </form>
+        </details>
       </div>
     </section>
     <section id="mode" class="screen home" hidden>
@@ -146,14 +164,19 @@
       <div id="signal">
         <div id="trade-details" class="card">
           <div class="ornament" aria-hidden="true">✦</div>
-          <h2 id="pair-result"></h2>
+          <h2><span id="pair-result" dir="auto"></span> <span id="signal-payout" class="payout" hidden></span></h2>
           <p id="signal-message" role="status"></p>
           <p id="signal-patterns" class="note" hidden></p>
           <div id="signal-shield" hidden>
             <p id="direction" hidden><span id="signal-arrow" aria-hidden="true"></span><span id="signal-direction"></span></p>
           </div>
-          <div id="timing" hidden><p id="timer-title" class="note"></p><p id="timer"></p><p id="clock" class="note"></p></div>
-          <div id="outcomes" hidden><button id="win" class="small">Прибыль</button><button id="loss" class="small">Убыток</button></div>
+          <div id="timing" hidden><p id="timer-title" class="note"></p><p id="timer" dir="ltr"></p><p id="clock" class="note"></p></div>
+          <div id="outcomes" hidden>
+            <button id="win" class="small" type="button">🟢 Прибыль</button>
+            <button id="loss" class="small" type="button">🔴 Убыток</button>
+            <button id="refund" class="small" type="button">⚪ Возврат</button>
+            <button id="skip" class="small" type="button">⏭ Пропустил</button>
+          </div>
           <button type="button" id="retry" class="text-button">К выбору актива</button>
         </div>
         <div id="feedback" hidden>
@@ -163,8 +186,63 @@
             <h2 id="feedback-message" role="status"></h2>
           </div>
         </div>
+        <div id="signal-next" class="followup-actions" hidden>
+          <button id="signal-repeat" class="gold" type="button">🔄 Следующая сделка на этой паре</button>
+          <button id="signal-switch" class="small" type="button">🔀 Сменить актив</button>
+        </div>
       </div>
     </section>
+    <section id="journal" class="screen" hidden>
+      <div class="card journal-card">
+        <h2>Моя статистика</h2>
+        <label for="journal-month">Месяц</label>
+        <input id="journal-month" type="month" min="2000-01" max="2099-12">
+        <dl id="journal-summary" class="journal-summary"></dl>
+        <details>
+          <summary>Риск-менеджмент</summary>
+          <form id="risk-form" class="journal-form">
+            <label>Размер депозита<input name="deposit" type="number" min="0.01" step="0.01" required></label>
+            <label>Размер первой сделки<input name="firstStake" type="number" min="0.01" step="0.01" required></label>
+            <label>Максимум повторов после убытка<input name="maxCovers" type="number" min="0" max="50" step="1" required></label>
+            <label>Коэффициент суммы при повторе<input name="multiplier" type="number" min="1" max="10" step="0.01" value="1" required></label>
+            <label>Максимальный дневной убыток<input name="maxDailyLoss" type="number" min="0.01" step="0.01" required></label>
+            <label>Дневная цель<input name="dailyGoal" type="number" min="0.01" step="0.01" required></label>
+            <p id="risk-exposure" class="note" role="status"></p>
+            <button class="gold" type="submit">Сохранить лимиты</button>
+          </form>
+        </details>
+        <details open>
+          <summary>План на месяц</summary>
+          <form id="plan-form" class="journal-form">
+            <label>Начальный баланс<input name="deposit" type="number" min="0.01" step="0.01" required></label>
+            <label>Цель по прибыли<input name="goal" type="number" min="0.01" step="0.01" required></label>
+            <label>Количество торговых дней<input id="plan-day-count" type="number" min="1" max="31" step="1"></label>
+            <button id="plan-fill" class="small" type="button">Заполнить будни</button>
+            <p id="plan-progress" class="note"></p>
+            <p id="plan-days" class="note"></p>
+            <div id="plan-calendar" class="plan-calendar" aria-label="Календарь торговых дней"></div>
+            <button class="gold" type="submit">Сохранить план</button>
+          </form>
+        </details>
+        <details id="journal-history-block" open>
+          <summary>История сигналов</summary>
+          <ul id="journal-history" class="journal-history"></ul>
+        </details>
+        <p id="journal-status" class="note" role="status"></p>
+      </div>
+    </section>
+    <dialog id="outcome-dialog" class="card outcome-dialog">
+      <form id="outcome-form" class="journal-form">
+        <h2 id="outcome-title">Результат сделки</h2>
+        <label id="outcome-stake-label">Фактическая сумма сделки<input name="stake" type="number" min="0.01" step="0.01"></label>
+        <label id="outcome-net-label">Фактическая чистая прибыль<input name="net" type="number" min="0.01" step="0.01"></label>
+        <p id="outcome-status" class="note" role="status"></p>
+        <div class="mode-info-actions">
+          <button id="outcome-cancel" class="small" type="button">Отмена</button>
+          <button class="gold" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
     <section id="fortune" class="screen fortune" hidden>
       <h2>Колесо фортуны</h2>
       <div class="wheel" aria-hidden="true">
@@ -181,7 +259,7 @@
       </div>
       <form id="wheel-form" hidden>
         <label class="sr-only" for="code">Код доступа</label>
-        <input id="code" required maxlength="100" placeholder="Код доступа" autocomplete="off">
+        <input id="code" dir="ltr" required maxlength="100" placeholder="Код доступа" autocomplete="off">
         <button id="redeem-code" class="small" type="submit">Ввести</button>
       </form>
       <button id="spin" class="gold" disabled type="button">Крутить!</button>
@@ -192,7 +270,7 @@
         <button id="create-promo" class="small" type="button">Создать промокод</button>
         <div id="promo-result" hidden>
           <label class="sr-only" for="new-promo">Новый промокод</label>
-          <input id="new-promo" readonly>
+          <input id="new-promo" dir="ltr" readonly>
           <button id="copy-promo" class="small" type="button">Копировать</button>
         </div>
         <p id="promo-status" class="note" aria-live="polite"></p>

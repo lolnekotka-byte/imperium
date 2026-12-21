@@ -8,7 +8,11 @@ import { pairs, expiries, customExpiry, allowedExpiry, marketProvider, snapshot,
 import { analyze, confirmationWindow } from './static/strategy.mjs';
 import { quickEntryLead } from './static/quick-start.mjs';
 import { quickAssets, scanQuickMarket } from './quick-market.mjs';
+import { canTrade, isWeekend, weekendMessage } from './static/market-hours.mjs';
 import { wheelIsOpen, wheelStop } from './static/wheel.mjs';
+import { createPayoutMonitor, payoutUnavailable } from './payouts.mjs';
+import { createJournal } from './trading-journal.mjs';
+import { detectLocale, loadMessages, translate } from './static/i18n.mjs';
 
 const base = fileURLToPath(new URL('./static/', import.meta.url));
 const customEffects = Object.fromEntries(['start','win'].map(name => [name, existsSync(resolve(base,'media',name + '.mp3'))]));
@@ -40,7 +44,15 @@ if (token) {
   `);
 }
 const allowed = new Set((process.env.ALLOWED_TELEGRAM_IDS || '').split(',').map(id => id.trim()).filter(Boolean));
+const journal = db && createJournal(db);
+const payouts = db && createPayoutMonitor(db,pairs);
+const enforcePayouts = payouts?.mode === 'enforce';
+const quotesConfigured = marketProvider === 'otcfeed' && Boolean(process.env.OTCFEED_API_KEY);
+const quoteUnavailable = 'Свежие рыночные котировки не подключены.';
 let quickScan;
+
+const unavailable = (res,message = payoutUnavailable) =>
+  json(res, { state:'market_unavailable',message,serverNow:Date.now() });
 
 function json(res, body, status = 200) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -78,16 +90,16 @@ function hasAccess(id) {
   return Boolean(id && (allowed.has(id) || isAdmin(id) ||
     db.prepare('SELECT 1 FROM app_members WHERE user_id=?').get(id)));
 }
-function redeemInvite({id, startParam}) {
+function redeemInvite(id, code) {
   if (hasAccess(id)) return true;
-  if (!/^invite_[A-Za-z0-9_-]{32}$/.test(startParam || '')) return false;
+  if (typeof code !== 'string' || !/^invite_[A-Za-z0-9_-]{32}$/.test(code)) return false;
   db.exec('BEGIN IMMEDIATE');
   try {
     const { changes } = db.prepare(`
       UPDATE app_invites SET redeemed_by=?
       WHERE code_hash=? AND redeemed_by IS NULL AND expires_at>?
         AND (recipient_id IS NULL OR recipient_id=?)
-    `).run(id, promoHash(startParam), Date.now(), id);
+    `).run(id, promoHash(code), Date.now(), id);
     if (changes) db.prepare('INSERT OR IGNORE INTO app_members VALUES (?)').run(id);
     const access = changes > 0 || hasAccess(id);
     db.exec('COMMIT');
@@ -156,7 +168,8 @@ async function handle(req, res) {
   const id = account?.id;
   if (pathname === '/api/access/redeem' && req.method === 'POST') {
     if (!account) return json(res, { error:'Откройте приглашение в Telegram.' }, 401);
-    if (!redeemInvite(account)) {
+    const { code } = (await body(req)) || {};
+    if (!redeemInvite(id, code ?? account.startParam)) {
       return json(res, { error:'Приглашение использовано, просрочено или выдано другому аккаунту.' }, 403);
     }
     return json(res, { ok:true });
@@ -175,7 +188,9 @@ async function handle(req, res) {
   }
   if (pathname.startsWith('/api/access/admin/') && req.method === 'POST') {
     if (!isAdmin(id)) return json(res, { error:'Доступно только администратору.' }, 403);
-    const { recipientId } = (await body(req)) || {};
+    const payload = await body(req);
+    const recipientId = typeof payload?.recipientId === 'string'
+      ? payload.recipientId.trim() || undefined : payload?.recipientId ?? undefined;
     if (recipientId !== undefined && !validTelegramId(recipientId)) {
       return json(res, { error:'Введите числовой Telegram ID.' }, 400);
     }
@@ -199,48 +214,157 @@ async function handle(req, res) {
   }
   if (pathname === '/api/config' && req.method === 'GET') return json(res, {
     pairs, expiries, customExpiry, quickPairs:quickAssets, wheelEnabled:Boolean(db), wheelAdmin:isAdmin(id),
-    inviteAdmin:isAdmin(id),
+    inviteAdmin:isAdmin(id), journalEnabled:Boolean(journal), payoutEnforced:enforcePayouts, quotesConfigured,
     serverNow:Date.now(), customEffects,
     demoAllowed: !token && process.env.ALLOW_DEMO === '1'
   });
-  if (pathname === '/api/quick-start' && req.method === 'POST') {
-    if (!quickScan || Date.now() >= quickScan.until) {
-      const scan = { until:Infinity };
-      scan.pending = scanQuickMarket().then(result => {
-        scan.until = result.state === 'signal'
-          ? Math.min(result.entryAt - quickEntryLead, result.decidedAt + 5000 - result.quoteAgeMs)
-          : Date.now() + 1000;
-        return result;
-      }, error => {
-        scan.until = Date.now();
-        throw error;
-      });
-      quickScan = scan;
-    }
-    const result = await quickScan.pending;
-    return json(res, { ...result, serverNow:Date.now() });
+  if (pathname === '/api/payouts' && req.method === 'GET') {
+    const expiry = Number(new URL(req.url,'http://localhost').searchParams.get('expiry') ?? 60);
+    const now = Date.now();
+    const snapshot = payouts?.snapshot(now) ?? new Map();
+    const quotes = pairs.flatMap(asset => {
+      const quote = snapshot.get(payouts?.key(asset.id,expiry));
+      return quote ? [[asset.id,quote]] : [];
+    });
+    return json(res, { minimum:payouts?.threshold() ?? 85, payouts:Object.fromEntries(quotes), serverNow:now });
   }
-  if (pathname === '/api/analyze' && req.method === 'POST') {
-    const { pair, expiry, confirmAt } = await body(req);
+  if (pathname === '/api/payouts/admin' && payouts) {
+    if (!isAdmin(id)) return json(res,{error:'Доступно только администратору.'},403);
+    if (req.method === 'GET') return json(res,payouts.overview());
+    if (req.method === 'POST') {
+      const { threshold } = (await body(req)) || {};
+      const result = payouts.setThreshold(threshold);
+      if (result.ok) quickScan = undefined;
+      return json(res,result,result.error ? 400 : 200);
+    }
+  }
+  if (journal && pathname.startsWith('/api/journal/')) {
+    if (pathname === '/api/journal/current' && req.method === 'GET') {
+      const signal = journal.current(id)?.signal;
+      const payout = enforcePayouts && signal
+        ? payouts.snapshot().get(payouts.key(signal.pair,signal.expiry))?.percent ?? null : null;
+      return json(res,{signal:signal ? {...signal,payout} : null,serverNow:Date.now()});
+    }
+    if (pathname === '/api/journal/overview' && req.method === 'GET') {
+      const month = new URL(req.url,'http://localhost').searchParams.get('month');
+      return json(res,journal.overview(id,month,Date.now()));
+    }
+    if (req.method === 'POST') {
+      const handler = {
+        '/api/journal/risk':journal.saveRisk,
+        '/api/journal/plan':journal.savePlan,
+        '/api/journal/outcome':journal.record
+      }[pathname];
+      if (handler) {
+        const result = handler(id,await body(req),Date.now());
+        return json(res,result,result.error ? 400 : 200);
+      }
+    }
+  }
+  if (req.method === 'POST' && (pathname === '/api/quick-start' || pathname === '/api/analyze')) {
+    const input = (await body(req)) || {};
+    if (!quotesConfigured) return unavailable(res,quoteUnavailable);
+    const quick = pathname === '/api/quick-start';
+    let previous;
+    if (input.previous !== undefined) {
+      if (!journal) return unavailable(res,'Следующий сигнал пока недоступен.');
+      const check = journal.continuation(id,input.previous,Date.now());
+      if (check.error) return unavailable(res,check.error);
+      previous = check.previous;
+    }
+    const risk = journal?.riskCheck(id,previous,Date.now());
+    if (risk?.error) return unavailable(res,risk.error);
+    const expiry = quick ? 60 :
+      previous ? (previous.expires_at - previous.entry_at) / 1000 : input.expiry;
+    const intent = JSON.stringify([quick,quick || previous ? null : input.pair,expiry,previous?.signal_id ?? null,input.switchAsset===true]);
+    const minimum = enforcePayouts ? payouts.threshold() : null;
+    const payoutRows = enforcePayouts ? payouts.snapshot() : null;
+    const eligible = pair => !enforcePayouts || (payoutRows.get(payouts.key(pair,expiry))?.percent ?? -1) >= minimum;
+    const existing = journal?.current(id);
+    if (existing?.intent === intent && existing.signal.expiresAt > Date.now() &&
+        canTrade(existing.signal.pair,Date.now()) && eligible(existing.signal.pair)) {
+      const payout = payoutRows?.get(payouts.key(existing.signal.pair,expiry))?.percent ?? null;
+      return json(res,{...existing.signal,payout,reused:true,serverNow:Date.now()});
+    }
+    const finish = async (pair,result) => {
+      if (result.state !== 'signal') return json(res,{...result,serverNow:Date.now()});
+      const now = Date.now();
+      const quote = enforcePayouts ? payouts.snapshot(now).get(payouts.key(pair,expiry)) : null;
+      if (now >= result.entryUntil) return unavailable(res,'Окно входа уже прошло.');
+      if (enforcePayouts && (!quote || quote.percent < payouts.threshold())) return unavailable(res);
+      if (!canTrade(pair,now) || !canTrade(pair,result.entryAt)) return unavailable(res,weekendMessage);
+      const currentPrevious = previous && journal.continuation(id,input.previous,now).previous;
+      const latest = journal?.riskCheck(id,currentPrevious,now);
+      if (latest?.error) return unavailable(res,latest.error);
+      const issued = journal ? journal.issue(id,pair,result,quote?.percent ?? null,latest.step,intent,quick,now) : {...result,pair};
+      if (issued.pair !== pair) {
+        const updated = enforcePayouts ? payouts.snapshot().get(payouts.key(issued.pair,expiry)) : null;
+        if (!canTrade(issued.pair,now) || (enforcePayouts && (!updated || updated.percent < payouts.threshold()))) return unavailable(res);
+        issued.payout = updated?.percent ?? null;
+      }
+      return json(res,{...issued,serverNow:now});
+    };
+    if (pathname === '/api/quick-start') {
+      if (previous) {
+        const after = await scanQuickMarket(pair =>
+          eligible(pair) && (input.switchAsset === true ? pair !== previous.pair : pair === previous.pair));
+        return finish(after.pair,after);
+      }
+      const now = Date.now();
+      const weekend = isWeekend(now);
+      if (!quickScan || quickScan.weekend !== weekend || now >= quickScan.until) {
+        const scan = { until:Infinity, weekend };
+        scan.pending = scanQuickMarket(eligible).then(result => {
+          scan.until = result.state === 'signal'
+            ? Math.min(result.entryAt - quickEntryLead, result.decidedAt + 5000 - result.quoteAgeMs)
+            : Date.now() + 1000;
+          return result;
+        }, error => {
+          scan.until = Date.now();
+          throw error;
+        });
+        quickScan = scan;
+      }
+      const result = await quickScan.pending;
+      return finish(result.pair,result);
+    }
+    const { confirmAt } = input;
+    const options = input.switchAsset === true && previous
+      ? pairs.filter(asset => asset.id !== previous.pair && canTrade(asset.id,Date.now()) && eligible(asset.id))
+      : [];
+    const pair = previous
+      ? (input.switchAsset === true
+        ? (confirmAt === undefined ? options[0]?.id : options.find(asset => asset.id === input.pair)?.id)
+        : previous.pair)
+      : input.pair;
+    if (!pair && input.switchAsset === true) return unavailable(res,'Другой актив пока недоступен.');
     if (!pairs.some(item => item.id === pair) || !allowedExpiry(expiry)) {
       return json(res, { error:'Проверьте пару и время торговли.' }, 400);
     }
     const now = Date.now();
+    if (!canTrade(pair,now)) {
+      return json(res, { state:'market_unavailable', message:weekendMessage, serverNow:now });
+    }
+    if (!eligible(pair)) return unavailable(res,'Нет подтверждённой выплаты от '+minimum+'% для этого актива и срока.');
     if (confirmAt !== undefined && (!Number.isInteger(confirmAt) || confirmAt % 300000 !== 0 ||
         confirmAt < now - confirmationWindow || confirmAt > now + 60000)) {
       return json(res, { state:'no_signal', message:'Время подтверждения M5 истекло. Запустите новый анализ.' });
     }
-    if (confirmAt > now) return json(res, { state:'waiting_for_close', confirmAt, serverNow:now });
+    if (confirmAt > now) return json(res, { state:'waiting_for_close', pair, confirmAt, serverNow:now });
     try {
       const data = liveWindow(await snapshot(pair, confirmAt !== undefined));
       const serverNow = Date.now();
       const result = analyze(data, serverNow, confirmAt, { expirySeconds:expiry });
+      if (!canTrade(pair,serverNow) ||
+          (result.state === 'signal' && !canTrade(pair,result.entryAt))) {
+        return json(res, { state:'market_unavailable', message:weekendMessage, serverNow });
+      }
       const analysisMs = serverNow - now;
       const quoteAgeMs = data.forming ? serverNow - data.forming.observedAt : null;
       if (process.env.MARKET_AUDIT_LOG === '1') {
         console.log(JSON.stringify({ event:'market_analysis', pair, marketProvider, expirySeconds:expiry, serverNow, analysisMs, quoteAgeMs, ...result }));
       }
-      return json(res, { ...result, serverNow, analysisMs, quoteAgeMs });
+      return finish(pair,{ ...result,pair,analysisMs,quoteAgeMs });
     } catch (error) {
       if (!(error instanceof FeedError)) throw error;
       return json(res, { state:'market_unavailable', message:error.message });
@@ -276,10 +400,12 @@ async function handle(req, res) {
     }
     const { message } = await body(req);
     if (message?.chat?.type === 'private' && /^\/start(?:@\w+)?(?:\s|$)/.test(message.text || '')) {
+      const locale = detectLocale([message.from?.language_code]);
+      const messages = await loadMessages(locale).catch(() => ({}));
       const reply = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
         method:'POST', headers:{'Content-Type':'application/json'}, signal:AbortSignal.timeout(8000),
         body:JSON.stringify({ chat_id:message.chat.id, text:'Imperium Market Trade',
-          reply_markup:{ inline_keyboard:[[{ text:'Открыть Imperium', web_app:{url:publicURL} }]] } })
+          reply_markup:{ inline_keyboard:[[{ text:translate(messages,'Открыть Imperium'), web_app:{url:publicURL} }]] } })
       });
       if (!reply.ok) return json(res,{ok:false},502);
     }
