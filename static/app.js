@@ -1,6 +1,8 @@
-import { practice } from './practice.mjs';
 import { mountBackgroundMotion } from './background-motion.mjs';
 import { mountSound } from './sound.mjs';
+import { analyze } from './strategy.mjs';
+import { selectQuickSignal } from './quick-start.mjs';
+import { syntheticSnapshot } from './synthetic-market.mjs';
 import { wheelIsOpen, wheelSectorAngle, wheelSectors, wheelStop } from './wheel.mjs';
 
 const byId = id => document.getElementById(id);
@@ -47,10 +49,10 @@ async function request(path, data) {
   });
   const result = await response.json();
   if (result.accessRequired) {
-    if (screen !== 'invite-gate') showInviteGate('Попросите администратора прислать приглашение.');
+    if (screen !== 'invite-gate') showInviteGate(result.error);
     throw Object.assign(new Error(result.error),{accessRequired:true});
   }
-  if (!response.ok) throw Object.assign(new Error(result.error || 'Сервис временно недоступен.'), {clientError:response.status < 500});
+  if (!response.ok) throw new Error(result.error || 'Сервис временно недоступен.');
   return result;
 }
 function screenTo(next) {
@@ -76,11 +78,12 @@ async function loadConfig() {
     return await request('/api/config');
   } catch (error) {
     if (!error.accessRequired) throw error;
-    if (!tg?.initData) throw new Error('Откройте ссылку-приглашение в Telegram.');
-    if (!new URLSearchParams(tg.initData).has('start_param')) {
-      throw new Error('Попросите администратора прислать приглашение.');
+    if (!new URLSearchParams(tg?.initData).has('start_param')) throw error;
+    try {
+      await request('/api/access/redeem',{});
+    } catch (redeemError) {
+      throw new Error(redeemError.message + ' ' + error.message);
     }
-    await request('/api/access/redeem',{});
     return request('/api/config');
   }
 }
@@ -147,6 +150,16 @@ byId('fortune-open').onclick = () => {
   screenTo('fortune');
   if (!spinning) initWheel();
 };
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function demoSignal(pair, expiry, confirmAt) {
+  const now = Date.now();
+  if (pair === undefined) {
+    const snapshots = config.quickPairs.map(pair => ({ pair, data:syntheticSnapshot(pair,now) }));
+    return { ...selectQuickSignal(snapshots,now), serverNow:now };
+  }
+  return { ...analyze(syntheticSnapshot(pair,now,confirmAt !== undefined),now,confirmAt,{ expirySeconds:expiry }), serverNow:now };
+}
 
 async function runAnalysis(pair, expiry = 60) {
   const quick = pair === undefined;
@@ -157,25 +170,30 @@ async function runAnalysis(pair, expiry = 60) {
   activeSignal = undefined;
   byId('trade-details').hidden = false;
   byId('feedback').hidden = true;
-  byId('scanned-pair').textContent = quick ? 'Сравниваем валютные пары OTC' : label;
+  byId('scanned-pair').textContent = quick ? 'Сравниваем активы' : label;
   screenTo('scan');
+  const startedAt = performance.now();
   let result;
   let clockOffset = 0;
-  const fallback = () => practice(pair ?? config.quickPairs[Math.floor(Math.random()*config.quickPairs.length)], expiry);
   try {
-    if (config.synthetic || (demo && config.demoAllowed)) result = fallback();
-    else result = quick ? await request('/api/quick-start',{}) : await request('/api/analyze',{pair,expiry});
-    clockOffset = result.serverNow ? result.serverNow - Date.now() : 0;
-  } catch (error) {
-    if (error.accessRequired || thisRun !== run) return;
-    result = error.clientError ? {state:'error',message:error.message} : fallback();
-  }
+    let confirmAt;
+    do {
+      if (demo && config.demoAllowed) result = demoSignal(pair,expiry,confirmAt);
+      else if (quick) result = await request('/api/quick-start',{});
+      else result = await request('/api/analyze',{pair,expiry,confirmAt});
+      clockOffset = result.serverNow ? result.serverNow - Date.now() : 0;
+      if (thisRun !== run) return;
+      if (result.state === 'waiting_for_close') {
+        confirmAt = result.confirmAt;
+        byId('scanned-pair').textContent = label + ' · ждём закрытия M5';
+        await delay(Math.max(1200, confirmAt - Date.now() - clockOffset + 200));
+        if (thisRun !== run) return;
+      }
+    } while (result.state === 'waiting_for_close');
+  } catch (error) { result = {state:'market_unavailable',message:error.message}; }
+  const hasScanTime = result.state !== 'signal' || result.entryAt - Date.now() - clockOffset > 8000;
+  if (hasScanTime && performance.now() - startedAt < 350) await delay(Math.max(0,4000 - (performance.now() - startedAt)));
   if (thisRun !== run) return;
-  if (result.state !== 'error' && (result.state !== 'signal' ||
-      Date.now() + clockOffset >= (result.entryUntil ?? result.entryAt))) {
-    result = fallback();
-    clockOffset = 0;
-  }
   byId('pair-result').textContent = quick ? config.pairs.find(item => item.id === result.pair)?.label || label : label;
   const levelLabel = { level_breakout:'Пробой уровня', level_rejection:'Отбой от уровня' };
   byId('signal-message').textContent = result.message || (!demo && result.level !== undefined ?
@@ -191,7 +209,6 @@ async function runAnalysis(pair, expiry = 60) {
   const ready = result.state === 'signal' && !isLate;
   byId('direction').hidden = !ready;
   byId('signal-shield').hidden = !ready;
-  byId('sample-label').hidden = true;
   byId('timing').hidden = !ready;
   byId('outcomes').hidden = true;
   byId('signal').classList.toggle('signal-enter',ready);
@@ -200,7 +217,7 @@ async function runAnalysis(pair, expiry = 60) {
   void sound.play('reveal');
   byId('signal-shield').className = result.direction;
   byId('signal-arrow').textContent = result.direction === 'up' ? '↑' : '↓';
-  byId('signal-direction').textContent = (result.source === 'random_demo' ? : '') + (result.direction === 'up' ? 'На повышение' : 'На понижение');
+  byId('signal-direction').textContent = result.direction === 'up' ? 'На повышение' : 'На понижение';
   activeSignal = {...result,clockOffset};
   updateTimer();
 }
