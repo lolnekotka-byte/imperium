@@ -1,4 +1,3 @@
-import { practice } from './static/practice.mjs';
 import { createServer } from 'node:http';
 import { createReadStream, statSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve, dirname, extname, sep } from 'node:path';
@@ -196,9 +195,6 @@ async function handle(req, res) {
     demoAllowed: !token && process.env.ALLOW_DEMO === '1'
   });
   if (pathname === '/api/quick-start' && req.method === 'POST') {
-    const fallback = () => practice(quickAssets[randomInt(quickAssets.length)], 60);
-    if (!quickAssets.length) return json(res, { error:'Нет доступных пар.' }, 400);
-    if (marketProvider === 'synthetic') return json(res, fallback());
     if (!quickScan || Date.now() >= quickScan.until) {
       const pending = scanQuickMarket();
       quickScan = { pending, until:Date.now() + 30000 };
@@ -216,8 +212,8 @@ async function handle(req, res) {
       }
     }
     const serverNow = Date.now();
-    if (result.state !== 'signal' || result.entryAt - serverNow < quickEntryLead) {
-      return json(res, fallback());
+    if (result.state === 'signal' && result.entryAt - serverNow < quickEntryLead) {
+      return json(res, { state:'no_signal', message:'Окно быстрого входа прошло. Попробуйте чуть позже.', serverNow, scanned:result.scanned });
     }
     return json(res, { ...result, serverNow });
   }
@@ -226,18 +222,16 @@ async function handle(req, res) {
     if (!pairs.some(item => item.id === pair) || !allowedExpiry(expiry)) {
       return json(res, { error:'Проверьте пару и время торговли.' }, 400);
     }
-    if (marketProvider === 'synthetic') return json(res, practice(pair, expiry));
     const now = Date.now();
     if (confirmAt !== undefined && (!Number.isInteger(confirmAt) || confirmAt % 300000 !== 0 ||
         confirmAt < now - confirmationWindow || confirmAt > now + 60000)) {
-      return json(res, practice(pair, expiry));
+      return json(res, { state:'no_signal', message:'Время подтверждения M5 истекло. Запустите новый анализ.' });
     }
-    if (confirmAt > now) return json(res, practice(pair, expiry));
+    if (confirmAt > now) return json(res, { state:'waiting_for_close', confirmAt, serverNow:now });
     try {
       const data = liveWindow(await snapshot(pair, confirmAt !== undefined));
       const serverNow = Date.now();
       const result = analyze(data, serverNow, confirmAt, { expirySeconds:expiry });
-      if (result.state !== 'signal') return json(res, practice(pair, expiry));
       const analysisMs = serverNow - now;
       const quoteAgeMs = data.forming ? serverNow - data.forming.observedAt : null;
       if (process.env.MARKET_AUDIT_LOG === '1') {
@@ -246,7 +240,7 @@ async function handle(req, res) {
       return json(res, { ...result, serverNow, analysisMs, quoteAgeMs });
     } catch (error) {
       if (!(error instanceof FeedError)) throw error;
-      return json(res, practice(pair, expiry));
+      return json(res, { state:'market_unavailable', message:error.message });
     }
   }
   if (pathname.startsWith('/api/wheel/') && ['GET','POST'].includes(req.method)) {
