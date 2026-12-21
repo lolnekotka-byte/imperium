@@ -1,12 +1,11 @@
-import { locale, t, formatPercent } from './i18n.mjs';
 import { marketDate } from './market-hours.mjs';
 import { seriesExposure } from './risk-sizing.mjs';
 
 const byId = id => document.getElementById(id);
-const money = new Intl.NumberFormat(locale,{maximumFractionDigits:2});
+const money = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 const format = cents => money.format(cents / 100);
 const cents = value => Math.round(Number(value) * 100);
-const outcomes = {win:t('Прибыль'),loss:t('Убыток'),refund:t('Возврат'),skip:t('Пропустил')};
+const outcomes = {win:'Прибыль',loss:'Убыток',refund:'Возврат',skip:'Пропустил'};
 const dayOf = (month,day) => month+'-'+String(day).padStart(2,'0');
 const validMonth = value => /^20\d{2}-(?:0[1-9]|1[0-2])$/.test(value);
 
@@ -35,9 +34,9 @@ export function mountJournal(request, onRecorded) {
     const balance = cents(deposit.value);
     const limit = cents(maxDailyLoss.value);
     byId('risk-exposure').textContent = balance > 0 && total > 0
-      ? t('При убытке по всей серии расход составит {amount} ({percent} депозита).',{
-        amount:format(total),percent:formatPercent(total / balance)
-      }) + (total > balance || (limit > 0 && total > limit) ? ' ' + t('Серия превышает заданный лимит.') : '')
+      ? 'При убытке по всей серии расход составит ' + format(total) + ' (' +
+        money.format(total / balance * 100) + '% депозита).' +
+        (total > balance || (limit > 0 && total > limit) ? ' Серия превышает заданный лимит.' : '')
       : '';
   }
 
@@ -48,10 +47,9 @@ export function mountJournal(request, onRecorded) {
     if (!validMonth(key)) return;
     const [year,number] = key.split('-').map(Number);
     const offset = (new Date(Date.UTC(year,number-1,1)).getUTCDay() + 6) % 7;
-    const weekday = new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'});
-    for (let day=1;day<=7;day++) {
+    for (const text of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']) {
       const label = document.createElement('span');
-      label.textContent = weekday.format(Date.UTC(2024,0,day));
+      label.textContent = text;
       container.append(label);
     }
     for (let index=0;index<offset;index++) container.append(document.createElement('span'));
@@ -59,12 +57,11 @@ export function mountJournal(request, onRecorded) {
     for (let day=1;day<=count;day++) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = money.format(day);
+      button.textContent = String(day);
       const selected = selectedDays.has(day);
       const result = settings?.days[dayOf(key,day)];
       button.setAttribute('aria-pressed',String(selected));
-      const date = new Date(Date.UTC(year,number-1,day)).toLocaleDateString(locale,{timeZone:'UTC'});
-      button.setAttribute('aria-label',result?.count ? t('{date}, результат {amount}',{date,amount:format(result.net)}) : date);
+      button.setAttribute('aria-label',dayOf(key,day) + (result?.count ? ', результат ' + format(result.net) : ''));
       button.toggleAttribute('data-played',Boolean(result?.count));
       button.onclick = () => {
         if (selectedDays.has(day)) selectedDays.delete(day);
@@ -78,21 +75,21 @@ export function mountJournal(request, onRecorded) {
 
   function updateProgress() {
     const played = [...selectedDays].filter(day=>settings?.days[dayOf(month.value,day)]?.count).length;
-    byId('plan-days').textContent = t('Выбрано дней: {count} · выполнено: {played}',{count:selectedDays.size,played});
+    byId('plan-days').textContent = 'Выбрано дней: ' + selectedDays.size + ' · выполнено: ' + played;
     const goal = cents(planForm.elements.goal.value);
     const net = settings?.summary.net ?? 0;
     byId('plan-progress').textContent = goal > 0
-      ? t('Факт {amount} из {goal} · {percent} цели',{amount:format(net),goal:format(goal),percent:formatPercent(net / goal)})
+      ? 'Факт ' + format(net) + ' из ' + format(goal) + ' · ' + money.format(net / goal * 100) + '% цели'
       : '';
   }
 
   function renderSummary(summary) {
     const total = summary.win + summary.loss;
     const values = [
-      [t('Результат'),format(summary.net)],[t('Макс. просадка'),format(summary.drawdown)],
-      [t('Прибыль / убыток'),money.format(summary.win) + ' / ' + money.format(summary.loss)],
-      [t('Возврат / пропуск'),money.format(summary.refund) + ' / ' + money.format(summary.skip)],
-      [t('Доля прибыльных'),total ? formatPercent(summary.win / total) : '—']
+      ['Результат',format(summary.net)],['Макс. просадка',format(summary.drawdown)],
+      ['Прибыль / убыток',summary.win + ' / ' + summary.loss],
+      ['Возврат / пропуск',summary.refund + ' / ' + summary.skip],
+      ['Доля прибыльных',total ? money.format(summary.win / total * 100) + '%' : '—']
     ];
     byId('journal-summary').replaceChildren(...values.flatMap(([label,value]) => {
       const term = document.createElement('dt');
@@ -108,11 +105,11 @@ export function mountJournal(request, onRecorded) {
       const li = document.createElement('li');
       const label = pairs.find(pair=>pair.id===item.pair)?.label ?? item.pair;
       const effect = item.outcome ? ' · '+outcomes[item.outcome]+' · '+format(item.net) : '';
-      li.textContent = label + ' · ' + new Date(item.entry_at).toLocaleString(locale,{timeZone:'Europe/Kyiv'}) + effect;
+      li.textContent = label + ' · ' + new Date(item.entry_at).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv'}) + effect;
       if (!item.outcome && now >= item.expires_at) {
         const select = document.createElement('select');
-        select.setAttribute('aria-label',t('Результат сделки {asset}',{asset:label}));
-        select.add(new Option(t('Отметить результат'),''));
+        select.setAttribute('aria-label','Результат сделки ' + label);
+        select.add(new Option('Отметить результат',''));
         for (const [key,text] of Object.entries(outcomes)) select.add(new Option(text,key));
         select.onchange = () => {
           if (select.value) openOutcome(item.signal_id,select.value,() => refresh(pairs));
@@ -188,7 +185,7 @@ export function mountJournal(request, onRecorded) {
   byId('plan-fill').onclick = () => {
     const count = Number(byId('plan-day-count').value);
     if (!validMonth(month.value) || !Number.isInteger(count) || count < 1) {
-      status.textContent = t('Укажите количество торговых дней.');
+      status.textContent = 'Укажите количество торговых дней.';
       return;
     }
     const [year,number] = month.value.split('-').map(Number);
@@ -198,7 +195,7 @@ export function mountJournal(request, onRecorded) {
       return weekday >= 1 && weekday <= 5;
     });
     if (count > workdays.length) {
-      status.textContent = t('Будних дней в этом месяце: {count}. Дополнительные даты можно выбрать вручную.',{count:workdays.length});
+      status.textContent = 'В этом месяце ' + workdays.length + ' будней. Дополнительные даты можно выбрать вручную.';
       return;
     }
     selectedDays = new Set(workdays.slice(0,count));
@@ -235,7 +232,7 @@ export function mountJournal(request, onRecorded) {
     try {
       await request('/api/journal/'+path,data);
       await refresh(pairs);
-      status.textContent = t('Сохранено.');
+      status.textContent = 'Сохранено.';
     } catch (error) { status.textContent = error.message; }
     finally { submit.disabled = false; }
   }

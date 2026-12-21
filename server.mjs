@@ -12,7 +12,6 @@ import { canTrade, isWeekend, weekendMessage } from './static/market-hours.mjs';
 import { wheelIsOpen, wheelStop } from './static/wheel.mjs';
 import { createPayoutMonitor, payoutUnavailable } from './payouts.mjs';
 import { createJournal } from './trading-journal.mjs';
-import { detectLocale, loadMessages, translate } from './static/i18n.mjs';
 
 const base = fileURLToPath(new URL('./static/', import.meta.url));
 const customEffects = Object.fromEntries(['start','win'].map(name => [name, existsSync(resolve(base,'media',name + '.mp3'))]));
@@ -400,12 +399,10 @@ async function handle(req, res) {
     }
     const { message } = await body(req);
     if (message?.chat?.type === 'private' && /^\/start(?:@\w+)?(?:\s|$)/.test(message.text || '')) {
-      const locale = detectLocale([message.from?.language_code]);
-      const messages = await loadMessages(locale).catch(() => ({}));
       const reply = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
         method:'POST', headers:{'Content-Type':'application/json'}, signal:AbortSignal.timeout(8000),
         body:JSON.stringify({ chat_id:message.chat.id, text:'Imperium Market Trade',
-          reply_markup:{ inline_keyboard:[[{ text:translate(messages,'Открыть Imperium'), web_app:{url:publicURL} }]] } })
+          reply_markup:{ inline_keyboard:[[{ text:'Открыть Imperium', web_app:{url:publicURL} }]] } })
       });
       if (!reply.ok) return json(res,{ok:false},502);
     }

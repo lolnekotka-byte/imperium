@@ -472,12 +472,3 @@ details p { color:var(--muted); margin:10px 0 0; }
 .journal-history select { margin-top:5px; }
 .outcome-dialog { width:min(92vw,420px); max-height:90dvh; color:var(--light); }
 .outcome-dialog::backdrop { background:#120b08bf; }
-
-/* Keep translated labels inside the existing controls. */
-.start,.gold,.small,.text-button,.category-button { overflow-wrap:anywhere; }
-#quick-start > :first-child { max-width:100%; }
-#selection .asset-browser,.category-button { text-align:start; }
-.disc span bdi { max-width:31%; text-wrap:balance; overflow-wrap:anywhere; }
-[dir="rtl"] #back .back-arrow { display:inline-block; transform:scaleX(-1); }
-[dir="rtl"] :is(label,.faq,.mode-info,.journal-card,.asset-option) { text-align:start; }
-[dir="rtl"] .journal-summary dd { text-align:end; }

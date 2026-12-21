@@ -1,4 +1,5 @@
 import { analyze } from './strategy.mjs';
+import { isOtc, isWeekend } from './market-hours.mjs';
 
 export const quickEntryLead = 5000;
 
@@ -36,12 +37,20 @@ function rank(pair, data, now, currentMinute) {
   const matchingM5 = signal.level !== undefined && analyze(data,now).direction === signal.direction;
   const confirmations = impulse > 0 && trend > 0
     ? Number(alignedBody) + Number(alignedPattern) + Number(matchingM5) : 0;
-  return { ...signal, pair, confirmations, strength:normalRange > 0 ? impulse / normalRange : 0 };
+  const entryAt = Math.ceil(signal.entryAt / 60_000) * 60_000;
+  const shift = entryAt - signal.entryAt;
+  return {
+    ...signal, pair, entryAt, entryUntil:signal.entryUntil + shift, expiresAt:signal.expiresAt + shift,
+    confirmations, strength:normalRange > 0 ? impulse / normalRange : 0
+  };
 }
 
 export function selectQuickSignal(snapshots, now) {
   const currentMinute = Math.floor(now / 60_000) * 60;
-  return snapshots.map(({ pair,data }) => rank(pair,data,now,currentMinute)).filter(Boolean).sort((a,b) =>
+  const weekend = isWeekend(now);
+  return snapshots.filter(({pair}) => !weekend || isOtc(pair))
+    .map(({ pair,data }) => rank(pair,data,now,currentMinute))
+    .filter(signal => signal && (isOtc(signal.pair) || !isWeekend(signal.entryAt))).sort((a,b) =>
     b.confirmations - a.confirmations || b.strength - a.strength
   )[0] ?? { state:'market_unavailable', message:'Свежие котировки для быстрого старта недоступны.' };
 }

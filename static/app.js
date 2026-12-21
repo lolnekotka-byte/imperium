@@ -1,4 +1,3 @@
-import { locale, t, translateDocument, translateServerMessage, formatPercent } from './i18n.mjs';
 import { mountBackgroundMotion } from './background-motion.mjs';
 import { mountSound } from './sound.mjs';
 import { analyze } from './strategy.mjs';
@@ -8,10 +7,7 @@ import { mountJournal } from './journal.mjs';
 import { syntheticSnapshot } from './synthetic-market.mjs';
 import { wheelIsOpen, wheelSectorAngle, wheelSectors, wheelStop } from './wheel.mjs';
 
-translateDocument();
-
 const byId = id => document.getElementById(id);
-byId('invite-gate-message').hidden = false;
 const stage = byId('stage');
 const sound = mountSound(byId('sound-toggle'));
 mountBackgroundMotion(stage);
@@ -38,12 +34,10 @@ let wheelReady = false;
 let rotation = 0;
 let wheelResult = '';
 const seconds = ms => Math.max(0, Math.ceil(ms / 1000));
-const durationUnits = ['hour','minute','second'].map(unit =>
-  new Intl.NumberFormat(locale,{style:'unit',unit,unitDisplay:'short'}));
-const duration = value => [Math.floor(value / 3600),Math.floor(value % 3600 / 60),value % 60]
-  .map((part,index) => part ? durationUnits[index].format(part) : '').filter(Boolean).join(' ');
-const timerDigits = new Intl.NumberFormat(locale,{minimumIntegerDigits:2,useGrouping:false});
-const pad = value => timerDigits.format(value);
+const duration = value => [
+  [Math.floor(value / 3600),'ч'],[Math.floor(value % 3600 / 60),'мин'],[value % 60,'с']
+].filter(([part]) => part).map(([part,unit]) => part + ' ' + unit).join(' ');
+const pad = value => String(value).padStart(2,'0');
 function timeLeft(value) {
   const hours = Math.floor(value / 3600);
   const rest = pad(Math.floor(value % 3600 / 60)) + ':' + pad(value % 60);
@@ -51,23 +45,18 @@ function timeLeft(value) {
 }
 
 async function request(path, data) {
-  let response, result;
-  try {
-    response = await fetch(path, {
-      method:data === undefined ? 'GET' : 'POST',
-      signal:AbortSignal.timeout(path === '/api/analyze' || path === '/api/quick-start' ? 18000 : 10500),
-      headers:{'Content-Type':'application/json','X-Telegram-Init-Data':tg?.initData || ''},
-      body:data === undefined ? undefined : JSON.stringify(data)
-    });
-    result = await response.json();
-  } catch {
-    throw new Error(t('Сервис временно недоступен.'));
-  }
+  const response = await fetch(path, {
+    method:data === undefined ? 'GET' : 'POST',
+    signal:AbortSignal.timeout(path === '/api/analyze' || path === '/api/quick-start' ? 18000 : 10500),
+    headers:{'Content-Type':'application/json','X-Telegram-Init-Data':tg?.initData || ''},
+    body:data === undefined ? undefined : JSON.stringify(data)
+  });
+  const result = await response.json();
   if (result.accessRequired) {
-    if (screen !== 'invite-gate') showInviteGate(translateServerMessage(result.error),true);
-    throw Object.assign(new Error(translateServerMessage(result.error)),{accessRequired:true});
+    if (screen !== 'invite-gate') showInviteGate(result.error,true);
+    throw Object.assign(new Error(result.error),{accessRequired:true});
   }
-  if (!response.ok) throw new Error(result.error ? translateServerMessage(result.error) : t('Сервис временно недоступен.'));
+  if (!response.ok) throw new Error(result.error || 'Сервис временно недоступен.');
   return result;
 }
 function screenTo(next) {
@@ -85,7 +74,7 @@ function screenTo(next) {
 function showInviteGate(message, canRedeem = false) {
   run++;
   activeSignal = undefined;
-  byId('invite-title').textContent = t('Вход по приглашению');
+  byId('invite-title').textContent = 'Вход по приглашению';
   byId('invite-gate-message').textContent = message;
   byId('invite-redeem').hidden = !canRedeem;
   screenTo('invite-gate');
@@ -128,7 +117,7 @@ byId('invite-redeem').onsubmit = async event => {
   const code = readInviteCode(input.value.trim());
   const status = byId('invite-gate-message');
   if (!code) {
-    status.textContent = t('Вставьте полную ссылку-приглашение или код из неё.');
+    status.textContent = 'Вставьте полную ссылку-приглашение или код из неё.';
     return;
   }
   button.disabled = true;
@@ -166,18 +155,18 @@ manageAccess('invite-create','create','invite-recipient',({link}) => {
   byId('invite-result').hidden = false;
 });
 manageAccess('invite-revoke','revoke','invite-revoke-id',() => {
-  byId('invite-status').textContent = t('Доступ по приглашению отозван.');
+  byId('invite-status').textContent = 'Доступ по приглашению отозван.';
   byId('invite-revoke-id').value = '';
 });
 byId('invite-copy').onclick = async () => {
   const input = byId('invite-link');
   try {
     await navigator.clipboard.writeText(input.value);
-    byId('invite-status').textContent = t('Ссылка скопирована.');
+    byId('invite-status').textContent = 'Ссылка скопирована.';
   } catch {
     input.focus();
     input.select();
-    byId('invite-status').textContent = t('Скопируйте выделенную ссылку.');
+    byId('invite-status').textContent = 'Скопируйте выделенную ссылку.';
   }
 };
 function goBack() {
@@ -210,10 +199,10 @@ async function loadPayoutAdmin() {
   try {
     const monitor = await request('/api/payouts/admin');
     panel.hidden = false;
-    const modes = { off:t('выключен'), observe:t('наблюдение'), enforce:t('фильтрация') };
+    const modes = { off:'выключен', observe:'наблюдение', enforce:'фильтрация' };
     byId('payout-threshold').value = monitor.threshold;
     byId('payout-monitor-state').textContent =
-      t('Режим: {mode} · спорных выплат: {count}',{mode:modes[monitor.mode],count:monitor.conflicts});
+      'Режим: ' + modes[monitor.mode] + ' · спорных выплат: ' + monitor.conflicts;
   } catch (error) {
     panel.hidden = false;
     status.textContent = error.message;
@@ -226,7 +215,7 @@ byId('payout-threshold-form').onsubmit = async event => {
   button.disabled = true;
   try {
     await request('/api/payouts/admin',{threshold:Number(byId('payout-threshold').value)});
-    status.textContent = t('Порог сохранён.');
+    status.textContent = 'Порог сохранён.';
   } catch (error) { status.textContent = error.message; }
   finally { button.disabled = false; }
 };
@@ -260,15 +249,15 @@ function previewSignal(pair, expiry, confirmAt) {
 async function runAnalysis(pair, expiry = 60, previousSignal, switchAsset = false) {
   const quick = previousSignal?.quick ?? pair === undefined;
   const thisRun = ++run;
-  const label = quick ? t('По нейросети') : config.pairs.find(item => item.id === pair)?.label ?? pair;
+  const label = quick ? 'По нейросети' : config.pairs.find(item => item.id === pair)?.label ?? pair;
   analysisBack = quick ? 'mode' : 'setup';
-  byId('retry').textContent = quick ? t('К выбору режима') : t('К выбору актива');
+  byId('retry').textContent = quick ? 'К выбору режима' : 'К выбору актива';
   activeSignal = undefined;
   byId('signal-next').hidden = true;
   byId('signal-payout').hidden = true;
   byId('trade-details').hidden = false;
   byId('feedback').hidden = true;
-  byId('scanned-pair').textContent = quick ? t('Сравниваем активы') : label;
+  byId('scanned-pair').textContent = quick ? 'Сравниваем активы' : label;
   screenTo('scan');
   const startedAt = performance.now();
   let result;
@@ -289,7 +278,7 @@ async function runAnalysis(pair, expiry = 60, previousSignal, switchAsset = fals
       if (result.state === 'waiting_for_close') {
         pair = result.pair ?? pair;
         confirmAt = result.confirmAt;
-        byId('scanned-pair').textContent = t('{asset} · ждём закрытия M5',{asset:label});
+        byId('scanned-pair').textContent = label + ' · ждём закрытия M5';
         await delay(Math.max(1200, confirmAt - Date.now() - clockOffset + 200));
         if (thisRun !== run) return;
       }
@@ -302,26 +291,24 @@ async function runAnalysis(pair, expiry = 60, previousSignal, switchAsset = fals
 }
 
 function renderResult(result,{pair,expiry,quick,clockOffset,previousSignal,restored = false}) {
-  const label = quick ? t('По нейросети') : config.pairs.find(item=>item.id===pair)?.label ?? t('Сигнал');
+  const label = quick ? 'По нейросети' : config.pairs.find(item=>item.id===pair)?.label ?? 'Сигнал';
   analysisBack = quick ? 'mode' : 'setup';
-  byId('retry').textContent = quick ? t('К выбору режима') : t('К выбору актива');
+  byId('retry').textContent = quick ? 'К выбору режима' : 'К выбору актива';
   byId('trade-details').hidden = false;
   byId('feedback').hidden = true;
   byId('signal-payout').hidden = true;
   byId('pair-result').textContent = config.pairs.find(item => item.id === (result.pair ?? pair))?.label || label;
-  const levelLabel = { level_breakout:t('Пробой уровня'), level_rejection:t('Отбой от уровня') };
-  byId('signal-message').textContent = translateServerMessage(result.message) || (!demo && result.level !== undefined ?
+  const levelLabel = { level_breakout:'Пробой уровня', level_rejection:'Отбой от уровня' };
+  byId('signal-message').textContent = result.message || (!demo && result.level !== undefined ?
     levelLabel[result.rule] + ' · ' + result.level : '');
   const patterns = byId('signal-patterns');
   patterns.hidden = demo || !result.patterns?.length;
   if (!patterns.hidden) {
-    patterns.textContent = t('Паттерны M1 ({count}): {patterns}',{
-      count:result.patterns.length,
-      patterns:new Intl.ListFormat(locale).format(result.patterns.map(pattern => t(pattern.name)))
-    });
+    patterns.textContent = 'Паттерны M1 (' + result.patterns.length + '): ' +
+      result.patterns.map(pattern => pattern.name).join(', ');
   }
   const isLate = !restored && !result.reused && result.state === 'signal' && Date.now() + clockOffset >= (result.entryUntil ?? result.entryAt);
-  if (isLate) byId('signal-message').textContent = t('Окно входа прошло. Запустите новый анализ.');
+  if (isLate) byId('signal-message').textContent = 'Окно входа прошло. Запустите новый анализ.';
   const ready = result.state === 'signal' && !isLate;
   byId('direction').hidden = !ready;
   byId('signal-shield').hidden = !ready;
@@ -336,13 +323,13 @@ function renderResult(result,{pair,expiry,quick,clockOffset,previousSignal,resto
   }
   const payout = byId('signal-payout');
   if (Number.isFinite(result.payout)) {
-    payout.textContent = formatPercent(result.payout / 100);
+    payout.textContent = result.payout + '%';
     payout.hidden = false;
   }
   if (!restored && !result.reused) void sound.play('reveal');
   byId('signal-shield').className = result.direction;
   byId('signal-arrow').textContent = result.direction === 'up' ? '↑' : '↓';
-  byId('signal-direction').textContent = result.direction === 'up' ? t('На повышение') : t('На понижение');
+  byId('signal-direction').textContent = result.direction === 'up' ? 'На повышение' : 'На понижение';
   activeSignal = {...result,pair:result.pair ?? pair,expiry,clockOffset,quick};
   if (activeSignal.signalId) {
     latestSignal = activeSignal;
@@ -394,7 +381,7 @@ byId('selection').onsubmit = async event => {
   const error = byId('selection-error');
   error.hidden = Number.isInteger(expiry) && expiry >= 5 && expiry <= 86400;
   if (!error.hidden) {
-    error.textContent = t('Выберите длительность от 5 секунд до 24 часов.');
+    error.textContent = 'Выберите длительность от 5 секунд до 24 часов.';
     return;
   }
   await runAnalysis(selectedAsset,expiry);
@@ -416,17 +403,17 @@ function updateTimer() {
   const finished = now >= expiresAt;
   const target = waiting ? entryAt : expiresAt;
   const left = seconds(target - now);
-  byId('timer-title').textContent = finished ? t('Время сделки истекло') :
-    waiting ? t('До входа в сделку с новой минуты (M1)') : t('До окончания сделки');
+  byId('timer-title').textContent = finished ? 'Время сделки истекло' :
+    waiting ? 'До входа в сделку с новой минуты (M1)' : 'До окончания сделки';
   byId('timer').textContent = timeLeft(left);
-  byId('clock').textContent = new Date(target).toLocaleTimeString(locale);
+  byId('clock').textContent = new Date(target).toLocaleTimeString('ru-RU');
   byId('outcomes').hidden = !signalId || !finished || Boolean(outcome);
   byId('signal-next').hidden = !signalId || now < entryAt + 15_000;
 }
 setInterval(updateTimer,150);
 const outcomeMessages = {
-  win:t('Так держать, рыцарь!'),loss:t('Убыток это не поражение, это причина идти дальше'),
-  refund:t('Возврат сохранён.'),skip:t('Пропуск сохранён.')
+  win:'Так держать, рыцарь!',loss:'Убыток это не поражение, это причина идти дальше',
+  refund:'Возврат сохранён.',skip:'Пропуск сохранён.'
 };
 function showOutcome(signalId,outcome,quiet = false) {
   if (screen !== 'result' || activeSignal?.signalId !== signalId) return;
@@ -453,7 +440,7 @@ for (const [id,switchAsset] of [['signal-repeat',false],['signal-switch',true]])
   };
 }
 
-const names = {lose:t('Увы, нет'),retry:t('Ещё раз')};
+const names = {lose:'Увы, нет',retry:'Ещё раз'};
 const disc = byId('wheel-disc');
 const demoWheel = () => demo && config?.wheelEnabled === false;
 const holidayOpen = () => wheelIsOpen(Date.now() + holidayClockOffset);
@@ -465,20 +452,18 @@ function updateHolidayEffects() {
   byId('fortune-open').hidden = screen !== 'home' || !showWheel;
   if (screen === 'fortune' && !showWheel) wheelNote();
 }
-const wheelLabels = {...names,meme:'$5000'};
+const wheelLabels = {lose:'Увы,\nнет',retry:'Ещё\nраз',meme:'$5000'};
 disc.replaceChildren(...wheelSectors.map((outcome,index) => {
   const label = document.createElement('span');
   label.style.setProperty('--angle',index * wheelSectorAngle + 'deg');
-  const text = document.createElement('bdi');
-  text.textContent = wheelLabels[outcome];
-  label.append(text);
+  label.textContent = wheelLabels[outcome];
   return label;
 }));
 updateHolidayEffects();
 setInterval(updateHolidayEffects,1000);
 function wheelNote(message = wheelResult) {
   const open = wheelVisible();
-  byId('wheel-status').textContent = open ? message || t('Доступных прокрутов: {count}',{count:remaining}) : t('Новогоднее колесо сейчас закрыто.');
+  byId('wheel-status').textContent = open ? message || 'Доступных прокрутов: ' + remaining : 'Новогоднее колесо сейчас закрыто.';
   byId('wheel-form').hidden = !open || !wheelReady || spinning || remaining > 0 || (demoWheel() && demoCodeUsed);
   byId('spin').disabled = !open || !wheelReady || spinning || remaining < 1;
   byId('wheel-admin').hidden = !open || !config?.wheelAdmin || demoWheel();
@@ -486,11 +471,11 @@ function wheelNote(message = wheelResult) {
 async function initWheel() {
   if (demoWheel()) {
     wheelReady = true;
-    wheelNote(demoCodeUsed ? undefined : t('Введите промокод.'));
+    wheelNote(demoCodeUsed ? undefined : 'Введите промокод.');
     return;
   }
   wheelReady = false;
-  wheelNote(t('Проверяем доступ…'));
+  wheelNote('Проверяем доступ…');
   try {
     const state = await request('/api/wheel/status');
     remaining = state.remaining;
@@ -507,8 +492,8 @@ byId('wheel-form').onsubmit = async event => {
   const code = byId('code').value.trim();
   try {
     if (demoWheel()) {
-      if (code !== 'TEST') throw new Error(t('Неверный код.'));
-      if (demoCodeUsed) throw new Error(t('Код уже использован.'));
+      if (code !== 'TEST') throw new Error('Неверный код.');
+      if (demoCodeUsed) throw new Error('Код уже использован.');
       demoCodeUsed = true;
       remaining = 1;
     } else {
@@ -516,14 +501,14 @@ byId('wheel-form').onsubmit = async event => {
       remaining = result.remaining;
     }
     byId('code').value = '';
-    wheelNote(t('Доступных прокрутов: {count}',{count:remaining}));
+    wheelNote('Доступных прокрутов: ' + remaining);
   } catch (error) { wheelNote(error.message); }
   finally { submit.disabled = false; }
 };
 byId('spin').onclick = async () => {
   if (!wheelVisible() || !wheelReady || spinning || remaining < 1) return;
   spinning = true;
-  wheelNote(t('Колесо вращается…'));
+  wheelNote('Колесо вращается…');
   try {
     let outcome;
     if (demoWheel()) {
@@ -540,7 +525,7 @@ byId('spin').onclick = async () => {
     disc.style.transform = 'rotate(' + rotation % 360 + 'deg)';
     rotation %= 360;
     animation.cancel();
-    wheelResult = t('{result} · прокрутов: {count}',{result:names[outcome.result],count:remaining});
+    wheelResult = names[outcome.result] + ' · прокрутов: ' + remaining;
   } catch (error) { wheelResult = error.message; }
   finally { spinning = false; wheelNote(); }
 };
@@ -551,7 +536,7 @@ byId('create-promo').onclick = async event => {
     const { code } = await request('/api/wheel/admin/promos',{});
     byId('new-promo').value = code;
     byId('promo-result').hidden = false;
-    byId('promo-status').textContent = t('Готово. Этот код можно использовать один раз.');
+    byId('promo-status').textContent = 'Готово. Этот код можно использовать один раз.';
   } catch (error) { byId('promo-status').textContent = error.message; }
   finally { button.disabled = false; }
 };
@@ -559,11 +544,11 @@ byId('copy-promo').onclick = async () => {
   const input = byId('new-promo');
   try {
     await navigator.clipboard.writeText(input.value);
-    byId('promo-status').textContent = t('Промокод скопирован.');
+    byId('promo-status').textContent = 'Промокод скопирован.';
   } catch {
     input.focus();
     input.select();
-    byId('promo-status').textContent = t('Промокод выделен. Скопируйте его вручную.');
+    byId('promo-status').textContent = 'Промокод выделен. Скопируйте его вручную.';
   }
 };
 
@@ -575,7 +560,7 @@ let payoutMinimum = 85;
 let payoutExpiry;
 let payoutRequest = 0;
 let payoutClockOffset = 0;
-const assetCollator = new Intl.Collator(locale,{numeric:true,sensitivity:'base'});
+const assetCollator = new Intl.Collator('ru',{numeric:true,sensitivity:'base'});
 const favoritesKey = 'imperium.favoriteAssets';
 const byName = (a,b) => assetCollator.compare(a.label,b.label);
 
@@ -600,7 +585,7 @@ function updateDuration() {
   byId('selection-error').hidden = true;
   const expiry = selectedDuration();
   const valid = Number.isInteger(expiry) && expiry >= 5 && expiry <= 86400;
-  byId('analysis-summary').textContent = t('Анализ свечей M1 · Сделка {duration}',{duration:valid ? duration(expiry) : '—'});
+  byId('analysis-summary').textContent = 'Анализ свечей M1 · Сделка ' + (valid ? duration(expiry) : '—');
   if (screen === 'setup') void refreshPayouts();
 }
 
@@ -655,7 +640,7 @@ function assetRow(asset) {
   star.textContent = pinned ? '★' : '☆';
   star.dataset.favorite = asset.id;
   star.setAttribute('aria-pressed',String(pinned));
-  star.setAttribute('aria-label',t(pinned ? 'Убрать из избранного: {asset}' : 'В избранное: {asset}',{asset:asset.label}));
+  star.setAttribute('aria-label',(pinned ? 'Убрать из избранного: ' : 'В избранное: ') + asset.label);
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -663,18 +648,17 @@ function assetRow(asset) {
   button.dataset.asset = asset.id;
   button.setAttribute('aria-pressed',String(selectedAsset === asset.id));
   button.disabled = !isSelectable(asset);
-  if (button.disabled) button.title = marketWeekend && !isOtc(asset.id) ? t(weekendMessage) : t('Выплата ниже {percent}.',{percent:formatPercent(payoutMinimum / 100)});
+  if (button.disabled) button.title = marketWeekend && !isOtc(asset.id) ? weekendMessage : 'Выплата ниже '+payoutMinimum+'%.';
   showAssetFlags(asset,button);
   const label = document.createElement('span');
   label.textContent = asset.label;
-  label.dir = 'ltr';
   button.append(label);
   const quote = visiblePayout(asset.id);
   if (quote) {
     const payout = document.createElement('span');
     payout.className = 'asset-payout';
-    payout.textContent = formatPercent(quote.percent / 100);
-    payout.title = t('Выплата для выбранной длительности');
+    payout.textContent = quote.percent + '%';
+    payout.title = 'Выплата для выбранной длительности';
     button.append(payout);
   }
   row.append(star,button);
@@ -711,7 +695,7 @@ function filterAssets({resetScroll = false, favoriteFocus = ''} = {}) {
   }
   const empty = byId('asset-empty');
   empty.hidden = Boolean(assets.length);
-  empty.textContent = assetCategory === 'favorites' && !words.length ? t('Избранных активов пока нет.') : t('Активы не найдены.');
+  empty.textContent = assetCategory === 'favorites' && !words.length ? 'Избранных активов пока нет.' : 'Активы не найдены.';
   byId('asset-sort').hidden = !categoryOnly || assetCategory !== 'forex';
   byId('popularity-note').hidden = !popular;
   byId('continue').disabled = !selectedAsset || (!config.expiries.length && !config.customExpiry);
@@ -811,7 +795,7 @@ function initialize(settings) {
   byId('expiry').replaceChildren();
   for (const expiry of config.expiries) byId('expiry').add(new Option(duration(expiry),expiry));
   if (config.expiries.includes(60)) byId('expiry').value = '60';
-  if (config.customExpiry) byId('expiry').add(new Option(t('Своё время'),'custom'));
+  if (config.customExpiry) byId('expiry').add(new Option('Своё время','custom'));
   byId('expiry').onchange = updateDuration;
   for (const unit of ['hours','minutes','seconds']) byId('expiry-' + unit).oninput = updateDuration;
   updateDuration();
@@ -834,5 +818,5 @@ setInterval(refreshMarketAvailability,1000);
 try {
   initialize(await loadConfig());
 } catch (error) {
-  showInviteGate(error.message || t('Сервис недоступен.'),error.accessRequired);
+  showInviteGate(error.message || 'Сервис недоступен.',error.accessRequired);
 }
