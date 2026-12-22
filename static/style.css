@@ -299,7 +299,6 @@ select,input {
 #custom-expiry label { margin:0; text-align:center; font-size:13px; }
 #custom-expiry input { min-height:40px; font-size:16px; padding:4px 3px; text-align:center; }
 #timer { margin:4px 0; font:780 clamp(38px,11vw,59px)/1 var(--ui); letter-spacing:-.06em; font-variant-numeric:tabular-nums; }
-#timer-title { max-width:100%; white-space:normal; overflow-wrap:anywhere; line-height:1.35; text-wrap:balance; }
 #signal { width:100%; }
 #feedback { display:grid; justify-items:center; }
 .feedback-knight {
@@ -444,31 +443,3 @@ details p { color:var(--muted); margin:10px 0 0; }
   .asset-row { grid-template-columns:28px minmax(0,1fr); }
   .asset-option { gap:5px; padding-inline:2px; }
 }
-
-#outcomes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
-#outcomes button { min-width:0; padding-inline:5px; }
-.payout { color:#f8d48c; font-size:.78em; white-space:nowrap; }
-.asset-option .asset-payout { margin-inline-start:auto; color:#f8d48c; flex:none; font-size:12px; white-space:nowrap; }
-.followup-actions { display:grid; gap:8px; margin:12px auto 0; }
-.followup-actions button { width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere; }
-@media (prefers-reduced-motion:no-preference) {
-  .followup-actions:not([hidden]) { animation:signal-fade-in .4s ease-out; }
-}
-.journal-card { text-align:left; }
-.journal-card h2 { text-align:center; }
-.journal-card details { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
-.journal-card summary { cursor:pointer; font-weight:700; }
-.journal-form label { margin-top:9px; }
-.journal-summary { display:grid; grid-template-columns:1fr auto; gap:6px; font-size:14px; }
-.journal-summary dt,.journal-summary dd { margin:0; }
-.journal-summary dd { text-align:right; }
-.plan-calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
-.plan-calendar span { text-align:center; color:var(--muted); font-size:10px; }
-.plan-calendar button { min-width:0; min-height:30px; padding:1px; border:1px solid var(--line); border-radius:5px; font-size:12px; }
-.plan-calendar button[aria-pressed="true"] { background:#624421; color:#fff1cd; }
-.plan-calendar button[data-played] { border-color:#91c284; }
-.journal-history { margin:10px 0; padding:0; list-style:none; }
-.journal-history li { border-bottom:1px solid var(--line); padding:8px 0; overflow-wrap:anywhere; font-size:13px; }
-.journal-history select { margin-top:5px; }
-.outcome-dialog { width:min(92vw,420px); max-height:90dvh; color:var(--light); }
-.outcome-dialog::backdrop { background:#120b08bf; }

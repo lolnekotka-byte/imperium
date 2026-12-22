@@ -37,10 +37,36 @@ if (token) {
       code_hash TEXT PRIMARY KEY, recipient_id TEXT, expires_at INTEGER NOT NULL, redeemed_by TEXT
     );
     CREATE TABLE IF NOT EXISTS app_members(user_id TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS active_signals(
+      user_id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, payload TEXT NOT NULL
+    );
   `);
 }
 const allowed = new Set((process.env.ALLOWED_TELEGRAM_IDS || '').split(',').map(id => id.trim()).filter(Boolean));
 let quickScan;
+
+function currentSignal(id, now) {
+  if (!id) return null;
+  const row = db.prepare('SELECT payload FROM active_signals WHERE user_id=? AND expires_at>?').get(id,now);
+  return row ? JSON.parse(row.payload) : null;
+}
+
+function shareSignal(id, result, { pair, quick }) {
+  const now = Date.now();
+  const existing = currentSignal(id,now);
+  if (existing) return { ...existing, reused:true, serverNow:now };
+  if (!id || result.state !== 'signal' || now >= (result.entryUntil ?? result.entryAt)) {
+    return { ...result, serverNow:now };
+  }
+  const signal = { ...result, pair, quick, signalId:randomBytes(16).toString('hex') };
+  const { changes } = db.prepare(`
+    INSERT INTO active_signals(user_id,expires_at,payload) VALUES (?,?,?)
+    ON CONFLICT(user_id) DO UPDATE SET expires_at=excluded.expires_at,payload=excluded.payload
+    WHERE active_signals.expires_at<=?
+  `).run(id,signal.expiresAt,JSON.stringify(signal),now);
+  if (changes) return { ...signal, serverNow:now };
+  return { ...currentSignal(id,now), reused:true, serverNow:now };
+}
 
 function json(res, body, status = 200) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -203,7 +229,15 @@ async function handle(req, res) {
     serverNow:Date.now(), customEffects,
     demoAllowed: !token && process.env.ALLOW_DEMO === '1'
   });
+  if (pathname === '/api/signal/current' && req.method === 'GET') {
+    if (!id) return json(res, { error:'Откройте Mini App в Telegram.' }, 401);
+    const serverNow = Date.now();
+    return json(res, { signal:currentSignal(id,serverNow), serverNow });
+  }
   if (pathname === '/api/quick-start' && req.method === 'POST') {
+    const now = Date.now();
+    const existing = currentSignal(id,now);
+    if (existing) return json(res, { ...existing, reused:true, serverNow:now });
     if (!quickScan || Date.now() >= quickScan.until) {
       const scan = { until:Infinity };
       scan.pending = scanQuickMarket().then(result => {
@@ -218,7 +252,7 @@ async function handle(req, res) {
       quickScan = scan;
     }
     const result = await quickScan.pending;
-    return json(res, { ...result, serverNow:Date.now() });
+    return json(res, shareSignal(id,result,{pair:result.pair,quick:true}));
   }
   if (pathname === '/api/analyze' && req.method === 'POST') {
     const { pair, expiry, confirmAt } = await body(req);
@@ -226,6 +260,8 @@ async function handle(req, res) {
       return json(res, { error:'Проверьте пару и время торговли.' }, 400);
     }
     const now = Date.now();
+    const existing = currentSignal(id,now);
+    if (existing) return json(res, { ...existing, reused:true, serverNow:now });
     if (confirmAt !== undefined && (!Number.isInteger(confirmAt) || confirmAt % 300000 !== 0 ||
         confirmAt < now - confirmationWindow || confirmAt > now + 60000)) {
       return json(res, { state:'no_signal', message:'Время подтверждения M5 истекло. Запустите новый анализ.' });
@@ -240,10 +276,10 @@ async function handle(req, res) {
       if (process.env.MARKET_AUDIT_LOG === '1') {
         console.log(JSON.stringify({ event:'market_analysis', pair, marketProvider, expirySeconds:expiry, serverNow, analysisMs, quoteAgeMs, ...result }));
       }
-      return json(res, { ...result, serverNow, analysisMs, quoteAgeMs });
+      return json(res, shareSignal(id,{...result,analysisMs,quoteAgeMs},{pair,quick:false}));
     } catch (error) {
       if (!(error instanceof FeedError)) throw error;
-      return json(res, { state:'market_unavailable', message:error.message });
+      return json(res, shareSignal(id,{state:'market_unavailable',message:error.message},{pair,quick:false}));
     }
   }
   if (pathname.startsWith('/api/wheel/') && ['GET','POST'].includes(req.method)) {

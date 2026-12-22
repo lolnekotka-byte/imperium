@@ -21,6 +21,9 @@ let screen = 'invite-gate';
 let analysisBack = 'setup';
 let run = 0;
 let activeSignal;
+let sharedSignal;
+let lastSeenSignalId;
+let syncingSignal = false;
 let spinning = false;
 let remaining = 0;
 let demoCodeUsed = false;
@@ -69,6 +72,8 @@ function screenTo(next) {
 function showInviteGate(message) {
   run++;
   activeSignal = undefined;
+  sharedSignal = undefined;
+  byId('resume-signal').hidden = true;
   byId('invite-title').textContent = 'Вход по приглашению';
   byId('invite-gate-message').textContent = message;
   screenTo('invite-gate');
@@ -192,9 +197,22 @@ async function runAnalysis(pair, expiry = 60) {
     } while (result.state === 'waiting_for_close');
   } catch (error) { result = {state:'market_unavailable',message:error.message}; }
   const hasScanTime = result.state !== 'signal' || result.entryAt - Date.now() - clockOffset > 8000;
-  if (hasScanTime && performance.now() - startedAt < 350) await delay(Math.max(0,4000 - (performance.now() - startedAt)));
+  if (!result.reused && hasScanTime && performance.now() - startedAt < 350) {
+    await delay(Math.max(0,4000 - (performance.now() - startedAt)));
+  }
   if (thisRun !== run) return;
-  byId('pair-result').textContent = quick ? config.pairs.find(item => item.id === result.pair)?.label || label : label;
+  renderSignal(result,{pair,quick,clockOffset});
+}
+
+function renderSignal(result,{pair = result.pair,quick = false,clockOffset,restored = false}) {
+  quick = result.quick ?? quick;
+  analysisBack = quick ? 'mode' : 'setup';
+  byId('retry').textContent = quick ? 'К выбору режима' : 'К выбору актива';
+  byId('trade-details').hidden = false;
+  byId('feedback').hidden = true;
+  const asset = result.pair ?? pair;
+  byId('pair-result').textContent = config.pairs.find(item => item.id === asset)?.label ??
+    asset ?? (quick ? 'По нейросети' : 'Сигнал');
   const levelLabel = { level_breakout:'Пробой уровня', level_rejection:'Отбой от уровня' };
   byId('signal-message').textContent = result.message || (!demo && result.level !== undefined ?
     levelLabel[result.rule] + ' · ' + result.level : '');
@@ -204,7 +222,8 @@ async function runAnalysis(pair, expiry = 60) {
     patterns.textContent = 'Паттерны M1 (' + result.patterns.length + '): ' +
       result.patterns.map(pattern => pattern.name).join(', ');
   }
-  const isLate = result.state === 'signal' && Date.now() + clockOffset >= (result.entryUntil ?? result.entryAt);
+  const deadline = restored || result.signalId ? result.expiresAt : result.entryUntil ?? result.entryAt;
+  const isLate = result.state === 'signal' && Date.now() + clockOffset >= deadline;
   if (isLate) byId('signal-message').textContent = 'Окно входа прошло. Запустите новый анализ.';
   const ready = result.state === 'signal' && !isLate;
   byId('direction').hidden = !ready;
@@ -214,13 +233,54 @@ async function runAnalysis(pair, expiry = 60) {
   byId('signal').classList.toggle('signal-enter',ready);
   screenTo('result');
   if (!ready) return;
-  void sound.play('reveal');
+  if (!restored && !result.reused) void sound.play('reveal');
   byId('signal-shield').className = result.direction;
   byId('signal-arrow').textContent = result.direction === 'up' ? '↑' : '↓';
   byId('signal-direction').textContent = result.direction === 'up' ? 'На повышение' : 'На понижение';
   activeSignal = {...result,clockOffset};
+  if (result.signalId) {
+    lastSeenSignalId = result.signalId;
+    sharedSignal = activeSignal;
+    byId('resume-signal').hidden = false;
+  }
   updateTimer();
 }
+
+async function syncSignal(open = false) {
+  if (!config || !tg?.initData || document.hidden || syncingSignal ||
+      (screen !== 'home' && screen !== 'result')) return;
+  const previousScreen = screen;
+  const revision = run;
+  syncingSignal = true;
+  try {
+    const sentAt = Date.now();
+    const { signal,serverNow } = await request('/api/signal/current');
+    if (screen !== previousScreen || run !== revision) return;
+    const clockOffset = serverNow - (sentAt + Date.now()) / 2;
+    sharedSignal = signal ? {...signal,clockOffset} : undefined;
+    byId('resume-signal').hidden = !sharedSignal;
+    if (!signal) return;
+    if (signal.signalId === activeSignal?.signalId) activeSignal.clockOffset = clockOffset;
+    if (open || signal.signalId !== lastSeenSignalId) {
+      renderSignal(signal,{clockOffset,restored:true});
+    }
+  } catch {
+    // Keep the displayed countdown running when the connection drops.
+  } finally {
+    syncingSignal = false;
+  }
+}
+
+byId('resume-signal').onclick = () => {
+  if (sharedSignal && Date.now() + sharedSignal.clockOffset < sharedSignal.expiresAt) {
+    renderSignal(sharedSignal,{clockOffset:sharedSignal.clockOffset,restored:true});
+  } else {
+    void syncSignal(true);
+  }
+};
+setInterval(syncSignal,4000);
+document.addEventListener('visibilitychange',() => void syncSignal());
+window.addEventListener('focus',() => void syncSignal());
 byId('selection').onsubmit = async event => {
   event.preventDefault();
   if (!selectedAsset) return;
@@ -541,6 +601,7 @@ try {
   for (const unit of ['hours','minutes','seconds']) byId('expiry-' + unit).oninput = updateDuration;
   updateDuration();
   screenTo('home');
+  void syncSignal();
 } catch (error) {
   showInviteGate(error.message || 'Сервис недоступен.');
 }
