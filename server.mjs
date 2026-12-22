@@ -9,6 +9,8 @@ import { analyze, confirmationWindow } from './static/strategy.mjs';
 import { quickEntryLead } from './static/quick-start.mjs';
 import { quickAssets, scanQuickMarket } from './quick-market.mjs';
 import { wheelIsOpen, wheelStop } from './static/wheel.mjs';
+import { openAccessDatabase } from './access-store.mjs';
+import { createTradeFlow } from './trade-flow.mjs';
 
 const base = fileURLToPath(new URL('./static/', import.meta.url));
 const customEffects = Object.fromEntries(['start','win'].map(name => [name, existsSync(resolve(base,'media',name + '.mp3'))]));
@@ -19,9 +21,16 @@ const botUsername = (process.env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@
 const inviteLifetime = 7 * 24 * 60 * 60 * 1000;
 const publicURL = process.env.RENDER_EXTERNAL_URL || process.env.PUBLIC_URL;
 if (process.env.RENDER_EXTERNAL_URL && !token) throw new Error('Set TELEGRAM_BOT_TOKEN in Render.');
-const dbPath = process.env.WHEEL_DB || resolve('data/wheel.sqlite');
+const render = Boolean(process.env.RENDER_EXTERNAL_URL);
+const dbPath = resolve(process.env.WHEEL_DB ||
+  (render && existsSync('/var/data') ? '/var/data/wheel.sqlite' : 'data/wheel.sqlite'));
 let db;
+let accessDb;
+let tradeFlow;
 if (token) {
+  if (render && !process.env.WHEEL_DB && !existsSync('/var/data')) {
+    console.warn('No persistent disk detected at /var/data. Mount the Render disk and configure WHEEL_DB to keep access across deploys.');
+  }
   mkdirSync(dirname(dbPath), { recursive: true });
   db = new DatabaseSync(dbPath);
   db.exec(`
@@ -33,14 +42,12 @@ if (token) {
       code_hash TEXT PRIMARY KEY, created_by TEXT NOT NULL, created_at INTEGER NOT NULL,
       redeemed_by TEXT, redeemed_at INTEGER
     );
-    CREATE TABLE IF NOT EXISTS app_invites(
-      code_hash TEXT PRIMARY KEY, recipient_id TEXT, expires_at INTEGER NOT NULL, redeemed_by TEXT
-    );
-    CREATE TABLE IF NOT EXISTS app_members(user_id TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS active_signals(
       user_id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, payload TEXT NOT NULL
     );
   `);
+  accessDb = openAccessDatabase(dbPath,db);
+  tradeFlow = createTradeFlow(db);
 }
 const allowed = new Set((process.env.ALLOWED_TELEGRAM_IDS || '').split(',').map(id => id.trim()).filter(Boolean));
 let quickScan;
@@ -102,24 +109,24 @@ function isAdmin(id) {
 }
 function hasAccess(id) {
   return Boolean(id && (allowed.has(id) || isAdmin(id) ||
-    db.prepare('SELECT 1 FROM app_members WHERE user_id=?').get(id)));
+    accessDb.prepare('SELECT 1 FROM app_members WHERE user_id=?').get(id)));
 }
 function redeemInvite({id, startParam}) {
   if (hasAccess(id)) return true;
   if (!/^invite_[A-Za-z0-9_-]{32}$/.test(startParam || '')) return false;
-  db.exec('BEGIN IMMEDIATE');
+  accessDb.exec('BEGIN IMMEDIATE');
   try {
-    const { changes } = db.prepare(`
+    const { changes } = accessDb.prepare(`
       UPDATE app_invites SET redeemed_by=?
       WHERE code_hash=? AND redeemed_by IS NULL AND expires_at>?
         AND (recipient_id IS NULL OR recipient_id=?)
     `).run(id, promoHash(startParam), Date.now(), id);
-    if (changes) db.prepare('INSERT OR IGNORE INTO app_members VALUES (?)').run(id);
+    if (changes) accessDb.prepare('INSERT OR IGNORE INTO app_members VALUES (?)').run(id);
     const access = changes > 0 || hasAccess(id);
-    db.exec('COMMIT');
+    accessDb.exec('COMMIT');
     return access;
   } catch (error) {
-    db.exec('ROLLBACK');
+    accessDb.exec('ROLLBACK');
     throw error;
   }
 }
@@ -175,6 +182,17 @@ function spinWheel(id, remaining) {
 const mime = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.mjs':'text/javascript; charset=utf-8',
   '.css':'text/css; charset=utf-8', '.svg':'image/svg+xml', '.woff2':'font/woff2', '.png':'image/png', '.mp4':'video/mp4', '.mp3':'audio/mpeg' };
 
+function analysisResponse(res,id,scanId,pair,expiry) {
+  return {
+    valid:() => scanId === undefined || Boolean(id && tradeFlow.accepts(id,scanId,pair,expiry)),
+    conflict:() => json(res,{error:'Не удалось обработать запрос.'},409),
+    result:result => {
+      if (id && scanId) tradeFlow.analysis(id,scanId,result,Date.now());
+      return json(res,result);
+    }
+  };
+}
+
 async function handle(req, res) {
   const { pathname } = new URL(req.url, 'http://localhost');
   if (pathname === '/healthz') return json(res, { ok:true });
@@ -210,7 +228,7 @@ async function handle(req, res) {
         return json(res, { error:'Укажите TELEGRAM_BOT_USERNAME в настройках сервера.' }, 503);
       }
       const code = 'invite_' + randomBytes(24).toString('base64url');
-      db.prepare('INSERT INTO app_invites (code_hash, recipient_id, expires_at) VALUES (?,?,?)')
+      accessDb.prepare('INSERT INTO app_invites (code_hash, recipient_id, expires_at) VALUES (?,?,?)')
         .run(promoHash(code), recipientId ?? null, Date.now() + inviteLifetime);
       return json(res, { link:'https://t.me/' + botUsername + '?startapp=' + code }, 201);
     }
@@ -219,7 +237,7 @@ async function handle(req, res) {
       if (allowed.has(recipientId) || isAdmin(recipientId)) {
         return json(res, { error:'Этот доступ задан в настройках сервера.' }, 409);
       }
-      db.prepare('DELETE FROM app_members WHERE user_id=?').run(recipientId);
+      accessDb.prepare('DELETE FROM app_members WHERE user_id=?').run(recipientId);
       return json(res, { ok:true });
     }
   }
@@ -229,15 +247,28 @@ async function handle(req, res) {
     serverNow:Date.now(), customEffects,
     demoAllowed: !token && process.env.ALLOW_DEMO === '1'
   });
+  if (pathname === '/api/trade-flow' && ['GET','POST'].includes(req.method)) {
+    if (!id) return json(res, { error:'Откройте Mini App в Telegram.' }, 401);
+    const input = req.method === 'POST' ? await body(req) : undefined;
+    const serverNow = Date.now();
+    const signal = currentSignal(id,serverNow);
+    if (req.method === 'POST' && !tradeFlow.publish(id,input,signal,serverNow)) {
+      return json(res,{error:'Не удалось обработать запрос.'},409);
+    }
+    return json(res,{flow:tradeFlow.publicState(id,serverNow),signal,serverNow});
+  }
   if (pathname === '/api/signal/current' && req.method === 'GET') {
     if (!id) return json(res, { error:'Откройте Mini App в Telegram.' }, 401);
     const serverNow = Date.now();
     return json(res, { signal:currentSignal(id,serverNow), serverNow });
   }
   if (pathname === '/api/quick-start' && req.method === 'POST') {
+    const { scanId } = (await body(req)) || {};
+    const respond = analysisResponse(res,id,scanId,null,60);
+    if (!respond.valid()) return respond.conflict();
     const now = Date.now();
     const existing = currentSignal(id,now);
-    if (existing) return json(res, { ...existing, reused:true, serverNow:now });
+    if (existing) return respond.result({ ...existing, reused:true, serverNow:now });
     if (!quickScan || Date.now() >= quickScan.until) {
       const scan = { until:Infinity };
       scan.pending = scanQuickMarket().then(result => {
@@ -251,24 +282,35 @@ async function handle(req, res) {
       });
       quickScan = scan;
     }
-    const result = await quickScan.pending;
-    return json(res, shareSignal(id,result,{pair:result.pair,quick:true}));
+    let result;
+    try {
+      result = await quickScan.pending;
+    } catch (error) {
+      if (scanId === undefined) throw error;
+      if (!respond.valid()) return respond.conflict();
+      return respond.result({state:'market_unavailable',message:'Не удалось обработать запрос.'});
+    }
+    if (!respond.valid()) return respond.conflict();
+    return respond.result(shareSignal(id,result,{pair:result.pair,quick:true}));
   }
   if (pathname === '/api/analyze' && req.method === 'POST') {
-    const { pair, expiry, confirmAt } = await body(req);
+    const { pair, expiry, confirmAt, scanId } = (await body(req)) || {};
     if (!pairs.some(item => item.id === pair) || !allowedExpiry(expiry)) {
       return json(res, { error:'Проверьте пару и время торговли.' }, 400);
     }
+    const respond = analysisResponse(res,id,scanId,pair,expiry);
+    if (!respond.valid()) return respond.conflict();
     const now = Date.now();
     const existing = currentSignal(id,now);
-    if (existing) return json(res, { ...existing, reused:true, serverNow:now });
+    if (existing) return respond.result({ ...existing, reused:true, serverNow:now });
     if (confirmAt !== undefined && (!Number.isInteger(confirmAt) || confirmAt % 300000 !== 0 ||
         confirmAt < now - confirmationWindow || confirmAt > now + 60000)) {
-      return json(res, { state:'no_signal', message:'Время подтверждения M5 истекло. Запустите новый анализ.' });
+      return respond.result({ state:'no_signal', message:'Время подтверждения M5 истекло. Запустите новый анализ.' });
     }
-    if (confirmAt > now) return json(res, { state:'waiting_for_close', confirmAt, serverNow:now });
+    if (confirmAt > now) return respond.result({ state:'waiting_for_close', confirmAt, serverNow:now });
     try {
       const data = liveWindow(await snapshot(pair, confirmAt !== undefined));
+      if (!respond.valid()) return respond.conflict();
       const serverNow = Date.now();
       const result = analyze(data, serverNow, confirmAt, { expirySeconds:expiry });
       const analysisMs = serverNow - now;
@@ -276,10 +318,11 @@ async function handle(req, res) {
       if (process.env.MARKET_AUDIT_LOG === '1') {
         console.log(JSON.stringify({ event:'market_analysis', pair, marketProvider, expirySeconds:expiry, serverNow, analysisMs, quoteAgeMs, ...result }));
       }
-      return json(res, shareSignal(id,{...result,analysisMs,quoteAgeMs},{pair,quick:false}));
+      return respond.result(shareSignal(id,{...result,analysisMs,quoteAgeMs},{pair,quick:false}));
     } catch (error) {
       if (!(error instanceof FeedError)) throw error;
-      return json(res, shareSignal(id,{state:'market_unavailable',message:error.message},{pair,quick:false}));
+      if (!respond.valid()) return respond.conflict();
+      return respond.result(shareSignal(id,{state:'market_unavailable',message:error.message},{pair,quick:false}));
     }
   }
   if (pathname.startsWith('/api/wheel/') && ['GET','POST'].includes(req.method)) {

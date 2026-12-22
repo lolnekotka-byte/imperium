@@ -1,3 +1,5 @@
+import { t } from './locale.mjs';
+
 const preferenceKey = 'imperium.soundEnabled';
 
 export function mountSound(button) {
@@ -19,7 +21,7 @@ export function mountSound(button) {
   const activeEffects = new Set();
 
   function showState() {
-    button.textContent = enabled ? 'Звук вкл.' : 'Звук выкл.';
+    button.textContent = enabled ? t('Звук вкл.') : t('Звук выкл.');
     button.setAttribute('aria-pressed',String(enabled));
   }
   function track(name) {

@@ -443,3 +443,18 @@ details p { color:var(--muted); margin:10px 0 0; }
   .asset-row { grid-template-columns:28px minmax(0,1fr); }
   .asset-option { gap:5px; padding-inline:2px; }
 }
+
+/* Fit labels in the existing controls at narrow screen widths. */
+.start,.gold,.small,.text-button,.category-button,.card h2,.note,label,summary { overflow-wrap:anywhere; }
+#quick-start > :first-child { max-width:100%; }
+.asset-tools { flex-wrap:wrap; }
+.asset-tools select { min-width:0; }
+html:not([lang="ru"]) .disc span bdi { max-width:32%; text-wrap:balance; overflow-wrap:anywhere; }
+#signal-direction { overflow-wrap:anywhere; }
+[dir="rtl"] #back .back-arrow { display:inline-block; transform:scaleX(-1); }
+[dir="rtl"] :is(label,.faq,.invite-card form,.invite-card #invite-result,.asset-browser,.category-button,.asset-option) { text-align:start; }
+[dir="rtl"] .wheel-link { margin-inline-start:auto; margin-left:0; }
+[dir="rtl"] .asset-flags { direction:ltr; }
+@media (max-width:390px) {
+  #asset-search::placeholder { font-size:13px; }
+}
