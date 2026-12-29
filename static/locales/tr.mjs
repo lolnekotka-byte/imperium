@@ -125,7 +125,6 @@ export default {
   "Сигнал": "Sinyal",
   "Скопируйте выделенную ссылку.": "Vurgulanan bağlantıyı kopyalayın.",
   "Сначала используйте доступный прокрут.": "Önce mevcut çevirme hakkını kullanın.",
-  "Сначала таймер показывает время до входа, затем время до окончания сделки. Для разворота по текущей M5 вход запланирован за секунду до её закрытия.": "Zamanlayıcı önce girişe kadar olan süreyi, ardından işlemin bitimine kadar olan süreyi gösterir. Mevcut M5'te geri dönüş için giriş kapanmadan bir saniye önce planlanıyor.",
   "Создать приглашение": "Davetiye oluştur",
   "Создать промокод": "Promosyon kodu oluşturun",
   "Сортировка": "Sıralama",
@@ -146,5 +145,6 @@ export default {
   "Часы": "Saat",
   "Что показывает таймер?": "Zamanlayıcı ne gösteriyor?",
   "Этот актив сейчас закрыт.": "Bu varlık artık kapalı.",
-  "Этот доступ задан в настройках сервера.": "Bu erişim sunucu ayarlarında belirtilir."
+  "Этот доступ задан в настройках сервера.": "Bu erişim sunucu ayarlarında belirtilir.",
+  "Сначала таймер показывает время до входа с новой свечи M1, затем — до окончания сделки.": "Sayaç önce yeni bir M1 mumunun açılışında işleme girişe kalan süreyi, ardından işlemin bitmesine kalan süreyi gösterir."
 };

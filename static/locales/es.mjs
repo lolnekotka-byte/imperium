@@ -125,7 +125,6 @@ export default {
   "Сигнал": "Señal",
   "Скопируйте выделенную ссылку.": "Copia el enlace resaltado.",
   "Сначала используйте доступный прокрут.": "Usa primero el giro disponible.",
-  "Сначала таймер показывает время до входа, затем время до окончания сделки. Для разворота по текущей M5 вход запланирован за секунду до её закрытия.": "Primero, el cronómetro muestra el tiempo hasta el ingreso, luego el tiempo hasta el final de la transacción. Para una reversión de la actual M5, la entrada está prevista un segundo antes de su cierre.",
   "Создать приглашение": "Crear invitación",
   "Создать промокод": "Crear código promocional",
   "Сортировка": "Clasificación",
@@ -146,5 +145,6 @@ export default {
   "Часы": "Horas",
   "Что показывает таймер?": "¿Qué muestra el cronómetro?",
   "Этот актив сейчас закрыт.": "Este activo ya está cerrado.",
-  "Этот доступ задан в настройках сервера.": "Este acceso se especifica en la configuración del servidor."
+  "Этот доступ задан в настройках сервера.": "Este acceso se especifica en la configuración del servidor.",
+  "Сначала таймер показывает время до входа с новой свечи M1, затем — до окончания сделки.": "El temporizador muestra primero el tiempo hasta la entrada al abrirse una nueva vela M1 y después el tiempo hasta el vencimiento de la operación."
 };

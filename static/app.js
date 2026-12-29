@@ -201,13 +201,17 @@ async function runAnalysis(pair, expiry = 60) {
   const startedAt = performance.now();
   let result;
   let clockOffset = 0;
+  let entryGuardOffset = 0;
   try {
     let confirmAt;
     do {
+      const sentAt = Date.now();
       if (demo && config.demoAllowed) result = demoSignal(pair,expiry,confirmAt);
       else if (quick) result = await request('/api/quick-start',{scanId});
       else result = await request('/api/analyze',{pair,expiry,confirmAt,scanId});
-      clockOffset = result.serverNow ? result.serverNow - Date.now() : 0;
+      const receivedAt = Date.now();
+      clockOffset = result.serverNow ? result.serverNow - (sentAt + receivedAt) / 2 : 0;
+      entryGuardOffset = result.serverNow ? result.serverNow - sentAt : 0;
       if (thisRun !== run) return;
       if (result.state === 'waiting_for_close') {
         confirmAt = result.confirmAt;
@@ -222,10 +226,10 @@ async function runAnalysis(pair, expiry = 60) {
     await delay(Math.max(0,4000 - (performance.now() - startedAt)));
   }
   if (thisRun !== run) return;
-  renderSignal(result,{pair,quick,clockOffset});
+  renderSignal(result,{pair,quick,clockOffset,entryGuardOffset});
 }
 
-function renderSignal(result,{pair = result.pair,quick = false,clockOffset,restored = false,allowFinished = false}) {
+function renderSignal(result,{pair = result.pair,quick = false,clockOffset,entryGuardOffset = clockOffset,restored = false}) {
   quick = result.quick ?? quick;
   analysisBack = quick ? 'mode' : 'setup';
   byId('retry').textContent = quick ? t('К выбору режима') : t('К выбору актива');
@@ -246,8 +250,10 @@ function renderSignal(result,{pair = result.pair,quick = false,clockOffset,resto
       patterns:result.patterns.map(pattern => t(pattern.name)).join(', ')
     });
   }
-  const deadline = restored || result.signalId ? result.expiresAt : result.entryUntil ?? result.entryAt;
-  const isLate = !allowFinished && result.state === 'signal' && Date.now() + clockOffset >= deadline;
+  const continuing = restored && result.signalId && result.signalId === lastSeenSignalId;
+  const deadline = continuing ? result.expiresAt : result.entryAt;
+  const isLate = result.state === 'signal' &&
+    (result.entryAt % 60000 !== 0 || Date.now() + (continuing ? clockOffset : entryGuardOffset) >= deadline);
   if (isLate) byId('signal-message').textContent = t('Окно входа прошло. Запустите новый анализ.');
   const ready = result.state === 'signal' && !isLate;
   byId('direction').hidden = !ready;
@@ -261,7 +267,7 @@ function renderSignal(result,{pair = result.pair,quick = false,clockOffset,resto
   byId('signal-shield').className = result.direction;
   byId('signal-arrow').textContent = result.direction === 'up' ? '↑' : '↓';
   byId('signal-direction').textContent = result.direction === 'up' ? t('На повышение') : t('На понижение');
-  activeSignal = {...result,clockOffset};
+  activeSignal = {...result,clockOffset,entryGuardOffset};
   if (result.signalId) {
     lastSeenSignalId = result.signalId;
     sharedSignal = activeSignal;
@@ -315,12 +321,12 @@ function applySetup(snapshot) {
   updateDuration();
 }
 
-function applyFlow(flow,clockOffset) {
+function applyFlow(flow,clockOffset,entryGuardOffset) {
   run++;
   applySetup(flow.setup);
   if (flow.screen === 'result') {
     if (!flow.result) return;
-    renderSignal(flow.result,{pair:flow.pair,quick:flow.quick,clockOffset,restored:true,allowFinished:true});
+    renderSignal(flow.result,{pair:flow.pair,quick:flow.quick,clockOffset,entryGuardOffset,restored:true});
     if (flow.outcome) showFeedback(flow.outcome);
     return;
   }
@@ -348,7 +354,10 @@ async function syncFlow(open = false) {
     const { flow,signal,serverNow } = await request('/api/trade-flow');
     if (flowWrites !== localWrites || screen === 'invite-gate' || screen === 'invites') return;
     const clockOffset = serverNow - (sentAt + Date.now()) / 2;
-    sharedSignal = signal ? {...signal,clockOffset} : undefined;
+    const entryGuardOffset = serverNow - sentAt;
+    const canOpen = signal && signal.entryAt % 60000 === 0 &&
+      (signal.entryAt > Date.now() + entryGuardOffset || signal.signalId === lastSeenSignalId);
+    sharedSignal = canOpen ? {...signal,clockOffset,entryGuardOffset} : undefined;
     byId('resume-signal').hidden = !sharedSignal;
     if (activeSignal?.signalId &&
         (activeSignal.signalId === signal?.signalId || activeSignal.signalId === flow?.result?.signalId)) {
@@ -360,9 +369,9 @@ async function syncFlow(open = false) {
       const key = flow.revision + ':' + flow.screen;
       if (key !== lastFlowKey) {
         lastFlowKey = key;
-        if (flow.origin !== mirrorId) applyFlow(flow,clockOffset);
+        if (flow.origin !== mirrorId) applyFlow(flow,clockOffset,entryGuardOffset);
       }
-    } else if (signal && signal.signalId !== lastSeenSignalId && screen === 'home') {
+    } else if (sharedSignal && signal.signalId !== lastSeenSignalId && screen === 'home') {
       resumeSignal();
     }
   } catch {
@@ -373,7 +382,7 @@ async function syncFlow(open = false) {
 }
 
 function resumeSignal() {
-  renderSignal(sharedSignal,{clockOffset:sharedSignal.clockOffset,restored:true});
+  renderSignal(sharedSignal,{clockOffset:sharedSignal.clockOffset,entryGuardOffset:sharedSignal.entryGuardOffset,restored:true});
   void publishFlow('result',{signalId:sharedSignal.signalId});
 }
 byId('resume-signal').onclick = () => {

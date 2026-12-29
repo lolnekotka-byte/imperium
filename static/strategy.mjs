@@ -4,6 +4,7 @@ import { detectLevelSignal } from './price-levels.mjs';
 const minute = 60_000;
 const fiveMinutes = 5 * minute;
 export const confirmationWindow = 6000;
+export const entryLeadMs = 5000;
 
 const noSignal = message => ({ state:'no_signal', message });
 
@@ -18,10 +19,13 @@ function candleDirection(candles, forming, start, end) {
   return close > open ? 'up' : close < open ? 'down' : null;
 }
 
-function signal(direction, entryAt, rule, expirySeconds) {
-  const entryUntil = rule === 'm5_close_confirmed' ? entryAt + confirmationWindow : entryAt + 1000;
+function signal(direction, requestedEntry, rule, expirySeconds, now) {
+  const entryAt = Math.max(
+    Math.ceil(requestedEntry / minute) * minute,
+    Math.ceil((now + entryLeadMs) / minute) * minute
+  );
   const expiresAt = entryAt + expirySeconds * 1000;
-  return { state:'signal', direction, rule, entryAt, entryUntil:Math.min(entryUntil, expiresAt), expiresAt };
+  return { state:'signal', direction, rule, entryAt, entryUntil:Math.min(entryAt + 1000,expiresAt), expiresAt };
 }
 
 const opposite = direction => direction === 'up' ? 'down' : 'up';
@@ -32,7 +36,7 @@ function analyzeDirection({ candles, forming }, now, confirmAt, expirySeconds) {
     if (now < confirmAt) return { state:'waiting_for_close', confirmAt };
     if (now >= confirmAt + Math.min(confirmationWindow, expirySeconds * 1000)) return noDirection();
     const direction = candleDirection(candles, null, confirmAt - fiveMinutes, confirmAt);
-    return direction ? signal(opposite(direction), confirmAt, 'm5_close_confirmed', expirySeconds) :
+    return direction ? signal(opposite(direction), confirmAt, 'm5_close_confirmed', expirySeconds, now) :
       { state:'waiting_for_close', confirmAt };
   }
 
@@ -47,12 +51,10 @@ function analyzeDirection({ candles, forming }, now, confirmAt, expirySeconds) {
   if (!direction) return noDirection();
 
   if (remaining <= 40_000) {
-    const entryAt = m5End - 1000;
-    if (entryAt - now < 1500) return noSignal('До закрытия M5 осталось слишком мало времени.');
-    return signal(opposite(direction), entryAt, 'm5_early_reversal', expirySeconds);
+    return signal(opposite(direction), m5End, 'm5_early_reversal', expirySeconds, now);
   }
-  if (remaining >= 120_000) return signal(direction, nextMinute, 'm5_continuation', expirySeconds);
-  if (nextMinute < m5End) return signal(direction, nextMinute, 'm5_fallback', expirySeconds);
+  if (remaining >= 120_000) return signal(direction, nextMinute, 'm5_continuation', expirySeconds, now);
+  if (nextMinute < m5End) return signal(direction, nextMinute, 'm5_fallback', expirySeconds, now);
   return { state:'waiting_for_close', confirmAt:m5End };
 }
 
@@ -61,7 +63,7 @@ export function analyze(data, now, confirmAt, { useLevels = false, expirySeconds
   const nextM1 = (Math.floor(now / minute) + 1) * minute;
   if (useLevels && confirmAt === undefined && nextM1 - now >= 2500) {
     const level = detectLevelSignal(data.candles, data.forming, now);
-    if (level) return { ...signal(level.direction, nextM1, level.rule, expirySeconds), level:level.level, patterns };
+    if (level) return { ...signal(level.direction, nextM1, level.rule, expirySeconds, now), level:level.level, patterns };
   }
   const base = analyzeDirection(data, now, confirmAt, expirySeconds);
   if (base.state === 'waiting_for_close') return base;

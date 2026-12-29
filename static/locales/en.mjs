@@ -125,7 +125,6 @@ export default {
   "Сигнал": "Signal",
   "Скопируйте выделенную ссылку.": "Copy the highlighted link.",
   "Сначала используйте доступный прокрут.": "Use your available spin first.",
-  "Сначала таймер показывает время до входа, затем время до окончания сделки. Для разворота по текущей M5 вход запланирован за секунду до её закрытия.": "First, the timer shows the time until entry, then the time until the end of the transaction. For a reversal on the current M5, the entry is planned a second before it closes.",
   "Создать приглашение": "Create invitation",
   "Создать промокод": "Create promotional code",
   "Сортировка": "Sorting",
@@ -146,5 +145,6 @@ export default {
   "Часы": "Hours",
   "Что показывает таймер?": "What does the timer show?",
   "Этот актив сейчас закрыт.": "This asset is now closed.",
-  "Этот доступ задан в настройках сервера.": "This access is specified in the server settings."
+  "Этот доступ задан в настройках сервера.": "This access is specified in the server settings.",
+  "Сначала таймер показывает время до входа с новой свечи M1, затем — до окончания сделки.": "The timer first shows the time until entry at the opening of a new M1 candle, then the time until the trade expires."
 };

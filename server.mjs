@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash, createHmac, timingSafeEqual, randomBytes, randomInt } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { pairs, expiries, customExpiry, allowedExpiry, marketProvider, snapshot, liveWindow, FeedError } from './market.mjs';
-import { analyze, confirmationWindow } from './static/strategy.mjs';
+import { analyze, confirmationWindow, entryLeadMs } from './static/strategy.mjs';
 import { quickEntryLead } from './static/quick-start.mjs';
 import { quickAssets, scanQuickMarket } from './quick-market.mjs';
 import { wheelIsOpen, wheelStop } from './static/wheel.mjs';
@@ -58,21 +58,26 @@ function currentSignal(id, now) {
   return row ? JSON.parse(row.payload) : null;
 }
 
-function shareSignal(id, result, { pair, quick }) {
+function matchesSignal(signal, { pair, quick, expiry }, now) {
+  return Boolean(signal && signal.entryAt % 60000 === 0 && signal.entryAt - now >= entryLeadMs &&
+    Boolean(signal.quick) === quick &&
+    (quick || (signal.pair === pair && signal.expiresAt - signal.entryAt === expiry * 1000)));
+}
+
+function shareSignal(id, result, selection) {
   const now = Date.now();
   const existing = currentSignal(id,now);
-  if (existing) return { ...existing, reused:true, serverNow:now };
-  if (!id || result.state !== 'signal' || now >= (result.entryUntil ?? result.entryAt)) {
-    return { ...result, serverNow:now };
+  if (matchesSignal(existing,selection,now)) return { ...existing, reused:true, serverNow:now };
+  if (result.state === 'signal' && (result.entryAt % 60000 !== 0 || now >= result.entryAt)) {
+    return {state:'no_signal',message:'Окно входа прошло. Запустите новый анализ.',serverNow:now};
   }
-  const signal = { ...result, pair, quick, signalId:randomBytes(16).toString('hex') };
-  const { changes } = db.prepare(`
+  if (!id || result.state !== 'signal') return { ...result, serverNow:now };
+  const signal = { ...result, pair:selection.pair, quick:selection.quick, signalId:randomBytes(16).toString('hex') };
+  db.prepare(`
     INSERT INTO active_signals(user_id,expires_at,payload) VALUES (?,?,?)
     ON CONFLICT(user_id) DO UPDATE SET expires_at=excluded.expires_at,payload=excluded.payload
-    WHERE active_signals.expires_at<=?
-  `).run(id,signal.expiresAt,JSON.stringify(signal),now);
-  if (changes) return { ...signal, serverNow:now };
-  return { ...currentSignal(id,now), reused:true, serverNow:now };
+  `).run(id,signal.expiresAt,JSON.stringify(signal));
+  return { ...signal, serverNow:now };
 }
 
 function json(res, body, status = 200) {
@@ -268,7 +273,7 @@ async function handle(req, res) {
     if (!respond.valid()) return respond.conflict();
     const now = Date.now();
     const existing = currentSignal(id,now);
-    if (existing) return respond.result({ ...existing, reused:true, serverNow:now });
+    if (matchesSignal(existing,{quick:true},now)) return respond.result({ ...existing, reused:true, serverNow:now });
     if (!quickScan || Date.now() >= quickScan.until) {
       const scan = { until:Infinity };
       scan.pending = scanQuickMarket().then(result => {
@@ -302,7 +307,9 @@ async function handle(req, res) {
     if (!respond.valid()) return respond.conflict();
     const now = Date.now();
     const existing = currentSignal(id,now);
-    if (existing) return respond.result({ ...existing, reused:true, serverNow:now });
+    if (matchesSignal(existing,{pair,quick:false,expiry},now)) {
+      return respond.result({ ...existing, reused:true, serverNow:now });
+    }
     if (confirmAt !== undefined && (!Number.isInteger(confirmAt) || confirmAt % 300000 !== 0 ||
         confirmAt < now - confirmationWindow || confirmAt > now + 60000)) {
       return respond.result({ state:'no_signal', message:'Время подтверждения M5 истекло. Запустите новый анализ.' });
@@ -318,11 +325,11 @@ async function handle(req, res) {
       if (process.env.MARKET_AUDIT_LOG === '1') {
         console.log(JSON.stringify({ event:'market_analysis', pair, marketProvider, expirySeconds:expiry, serverNow, analysisMs, quoteAgeMs, ...result }));
       }
-      return respond.result(shareSignal(id,{...result,analysisMs,quoteAgeMs},{pair,quick:false}));
+      return respond.result(shareSignal(id,{...result,analysisMs,quoteAgeMs},{pair,quick:false,expiry}));
     } catch (error) {
       if (!(error instanceof FeedError)) throw error;
       if (!respond.valid()) return respond.conflict();
-      return respond.result(shareSignal(id,{state:'market_unavailable',message:error.message},{pair,quick:false}));
+      return respond.result(shareSignal(id,{state:'market_unavailable',message:error.message},{pair,quick:false,expiry}));
     }
   }
   if (pathname.startsWith('/api/wheel/') && ['GET','POST'].includes(req.method)) {

@@ -125,7 +125,6 @@ export default {
   "Сигнал": "Signal",
   "Скопируйте выделенную ссылку.": "Kopieren Sie den markierten Link.",
   "Сначала используйте доступный прокрут.": "Nutze zuerst die verfügbare Drehung.",
-  "Сначала таймер показывает время до входа, затем время до окончания сделки. Для разворота по текущей M5 вход запланирован за секунду до её закрытия.": "Zuerst zeigt der Timer die Zeit bis zum Eintritt an, dann die Zeit bis zum Ende der Transaktion. Für eine Umkehr auf der aktuellen M5 ist der Einstieg eine Sekunde vor Schließung geplant.",
   "Создать приглашение": "Einladung erstellen",
   "Создать промокод": "Aktionscode erstellen",
   "Сортировка": "Sortieren",
@@ -146,5 +145,6 @@ export default {
   "Часы": "Stunden",
   "Что показывает таймер?": "Was zeigt der Timer an?",
   "Этот актив сейчас закрыт.": "Dieses Asset ist jetzt geschlossen.",
-  "Этот доступ задан в настройках сервера.": "Dieser Zugriff wird in den Servereinstellungen festgelegt."
+  "Этот доступ задан в настройках сервера.": "Dieser Zugriff wird in den Servereinstellungen festgelegt.",
+  "Сначала таймер показывает время до входа с новой свечи M1, затем — до окончания сделки.": "Der Timer zeigt zuerst die Zeit bis zum Einstieg bei Eröffnung einer neuen M1-Kerze und danach die verbleibende Laufzeit des Trades."
 };

@@ -1,6 +1,6 @@
-import { analyze } from './strategy.mjs';
+import { analyze, entryLeadMs } from './strategy.mjs';
 
-export const quickEntryLead = 5000;
+export const quickEntryLead = entryLeadMs;
 
 function rank(pair, data, now, currentMinute) {
   const forming = data.forming;
