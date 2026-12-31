@@ -17,7 +17,7 @@ export function createPocketTransport(env = process.env) {
     if (!proxyURL) { callback(new Error('Pocket gateway is not configured.')); return; }
     const target = options.hostname || options.host;
     const connect = https.request(proxyURL, {
-      method: 'CONNECT', path: `${target}:${options.port || 443}`, agent: false,
+     method: 'CONNECT', servername: '', path: target + ':' + (options.port || 443), agent: false,
       ca, headers: { Host: `${target}:${options.port || 443}`, 'Proxy-Authorization': `Bearer ${token}` },
     });
     let finished = false;
