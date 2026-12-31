@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { pocketFetch } from './pocket-transport.mjs';
 import { levelHistoryMinutes } from './static/price-levels.mjs';
 import { syntheticSnapshot } from './static/synthetic-market.mjs';
 
@@ -98,6 +99,8 @@ async function otcfeed(pair, confirmedOnly) {
   };
 }
 
+// Official API requests in this adapter must use pocketFetch(url, options).
+// pocketFetch requires the HTTPS gateway and exact POCKET_API_HOSTS; no direct fallback.
 // Future partner adapter contract: (pair, confirmedOnly) => { candles, forming, delayed, active }.
 async function pocketOption(_pair, _confirmedOnly) {
   throw new FeedError('Адаптер Pocket Option ожидает документацию партнёрского API.');
